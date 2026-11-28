@@ -2,6 +2,15 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.14.2
+
+### 🌍 Country picker: real two-level selection (Continent → Country)
+- The "🌍 Outside France: choose the position…" dialog's country list — until 1.14.1 shown as one single dropdown with countries merely grouped by continent (optgroups) — is now a real two-step picker: choose the **Continent** first (Europe, Africa, Americas, Asia, Oceania), and the "Country" list then only shows that continent's countries.
+- For the United States, Canada and Australia, the state/province/territory checklist still appears afterwards exactly as before, once the country is chosen.
+
+### 🌐 Complete English translations
+- All server-side texts introduced by the recent Secours-space, generalized radio-group, and Winlink/Pat features (~240 strings) are now translated in `i18n-en.json`. The other 13 languages still fall back to English for anything they don't have their own translation for, as before.
+
 ## 1.14.1
 
 ### 🇫🇷 World edition: French départements out of the way by default
