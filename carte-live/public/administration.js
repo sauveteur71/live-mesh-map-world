@@ -1047,7 +1047,11 @@ async function rendreReglages() {
       titre: f.titre.value, inscriptions: f.inscriptions.value, precisionPublique: Number(f.precisionPublique.value), retentionJours: Number(f.retentionJours.value), canaux: f.canaux.value,
       mqtt: { url: f.mqttUrl.value, racine: f.mqttRacine.value, utilisateur: f.mqttUtilisateur.value, motDePasse: f.mqttMotDePasse.value, sujetsSupplementaires: f.mqttSujets.value },
     };
-    if (f.departement.value !== r.departement.code) corps.departement = f.departement.value;
+    if (f.departement.value !== r.departement.code) {
+      corps.departement = f.departement.value;
+      const nomDepOpt = f.departement.selectedOptions[0];
+      if (nomDepOpt && nomDepOpt.dataset.nom) corps.departementNom = nomDepOpt.dataset.nom;
+    }
     // Zone « sur mesure » (une ou plusieurs régions cochées d'un même pays) : prioritaire sur le menu Département
     const selPays = z.querySelector('[data-regions-pays]');
     const regionsCochees = [...z.querySelectorAll('[data-region]:checked')].map((c) => c.value);

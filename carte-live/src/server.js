@@ -2455,7 +2455,9 @@ function preparerReglages(b, existants = {}) {
   if (b.departement) {
     const code = String(b.departement).toUpperCase();
     let d;
-    if (estCodeMonde(code)) d = { code, nom: nomMonde(code) };
+    // Nom choisi dans le dialogue pays/État (ex. « Texas, États-Unis »), envoyé par la carte : gardé tel quel,
+    // sinon la zone ne s'affiche plus que par ses coordonnées (ex. « 30°N–31°N · 98°W–97°W »).
+    if (estCodeMonde(code)) d = { code, nom: txt(b.departementNom, 120) || nomMonde(code) };
     else if (estCodeRegion(code)) d = { code, nom: nomRegion(code) };
     else d = listeDepartements.find((x) => x.code === code);
     if (!d) throw new Error('Département inconnu');

@@ -6957,7 +6957,12 @@ async function choisirPositionMonde() {
       const etats = (window.ETATS_MONDE || {})[selPays.value];
       const o = (etats && etats.length ? selEtat : selPays).selectedOptions[0];
       if (!o || !o.value) return;
-      fin([Number(o.dataset.lat), Number(o.dataset.lon)]);
+      // Nom lisible choisi dans le dialogue (ex. « Texas, États-Unis »), gardé pour l'afficher et l'enregistrer
+      // tel quel : sans lui, la zone ne s'affiche plus que par ses coordonnées (ex. « 30°N–31°N · 98°W–97°W »).
+      const paysOpt = selPays.selectedOptions[0];
+      let nom = paysOpt ? paysOpt.textContent : '';
+      if (etats && etats.length && o.value !== '__pays__') nom = `${o.textContent}, ${nom}`;
+      fin({ lat: Number(o.dataset.lat), lon: Number(o.dataset.lon), nom });
     };
     d.onclose = () => fin(null);
     d.showModal();
@@ -6986,9 +6991,15 @@ async function optionsDepartements(select, code) {
     let pos = await choisirPositionMonde();
     if (pos === 'precis') pos = await choisirPositionMondePrecise();
     if (!pos) { select.value = avant; return; }
-    const k = codeMonde(pos[0], pos[1]);
+    // choisirPositionMondePrecise() renvoie [lat, lon] (pas de nom : coordonnées saisies à la main) ; le dialogue
+    // pays/État renvoie {lat, lon, nom} — le nom choisi (ex. « Texas, États-Unis ») est gardé sur l'option pour
+    // être affiché et envoyé à l'enregistrement, au lieu de retomber sur les coordonnées brutes (nomMonde(k)).
+    const lat = Array.isArray(pos) ? pos[0] : pos.lat, lon = Array.isArray(pos) ? pos[1] : pos.lon;
+    const nom = Array.isArray(pos) ? null : pos.nom;
+    const k = codeMonde(lat, lon);
     let o = [...select.options].find((x) => x.value === k);
-    if (!o) { o = new Option('🌍 ' + nomMonde(k), k); select.querySelector('optgroup').prepend(o); }
+    if (!o) { o = new Option('🌍 ' + (nom || nomMonde(k)), k); if (nom) o.dataset.nom = nom; select.querySelector('optgroup').prepend(o); }
+    else if (nom) o.dataset.nom = nom;
     select.value = avant = k;
   });
 }
@@ -7210,6 +7221,8 @@ async function installation() {
       const err = f.querySelector('.erreur');
       if (f.motDePasse.value !== f.confirmation.value) { err.textContent = 'Les deux mots de passe sont différents'; return; }
       const reglages = { departement: f.departement.value, canaux: f.canaux.value, inscriptions: f.inscriptions.value, mqtt: { url: f.mqttUrl.value, racine: f.mqttRacine.value, utilisateur: f.mqttUtilisateur.value, motDePasse: f.mqttMotDePasse.value } };
+      const nomDepOpt = f.departement.selectedOptions[0];
+      if (nomDepOpt && nomDepOpt.dataset.nom) reglages.departementNom = nomDepOpt.dataset.nom;
       if (f.titre.value.trim()) reglages.titre = f.titre.value.trim();
       if (!f.mqttUrl.value.trim()) delete reglages.mqtt.url;
       try {
