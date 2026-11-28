@@ -2,6 +2,14 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.14.1
+
+### 🇫🇷 World edition: French départements out of the way by default
+- The "Department" dropdown on the World edition used to always list the "France (IGN relief)" group (96 départements) alongside the world zone options, even though almost nobody running the World edition needs it. It's now hidden by default, replaced with a "🇫🇷 Also show French départements…" entry that reveals it on demand — unless the zone already configured is itself a French département, in which case it stays visible right away.
+
+### 🌍 Country picker grouped by continent
+- The "🌍 Outside France: choose the position…" dialog listed its ~250 countries in one single flat list, long to scroll through. They're now grouped by continent (Europe, Africa, Americas, Asia, Oceania), each group keeping the previous alphabetical order.
+
 ## 1.14.0
 
 ### 🇨🇦🇦🇺 Custom zone: now also Canada and Australia
