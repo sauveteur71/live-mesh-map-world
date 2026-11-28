@@ -6904,29 +6904,37 @@ async function choisirPositionMonde() {
   return new Promise((resoudre) => {
     let d = document.getElementById('dlg-monde');
     if (!d) { d = document.createElement('dialog'); d.id = 'dlg-monde'; document.body.appendChild(d); }
-    // Liste trop longue (~250 pays) pour rester à plat : regroupée par continent, dans un ordre fixe, pour que
-    // le menu se parcoure vite (chaque continent restant trié par nom, comme avant).
+    // Liste trop longue (~250 pays) pour rester à plat : un premier menu « Continent » filtre le menu « Pays »,
+    // qui ne montre alors que les pays de ce continent (au lieu d'un unique menu à tout dérouler).
     const ORDRE_CONTINENTS = ['Europe', 'Afrique', 'Amérique', 'Asie', 'Océanie'];
     const pays = (window.PAYS_MONDE || []).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-    const optionsPaysParContinent = ORDRE_CONTINENTS.map((continent) => {
-      const liste = pays.filter((p) => p.continent === continent);
-      if (!liste.length) return '';
-      return `<optgroup label="${esc(continent)}">${liste.map((p) => `<option value="${p.code}" data-lat="${p.lat}" data-lon="${p.lon}">${esc(p.nom)}</option>`).join('')}</optgroup>`;
-    }).join('');
+    const continentsPresents = ORDRE_CONTINENTS.filter((c) => pays.some((p) => p.continent === c));
     d.innerHTML = `<button class="fermer" type="button" data-fermer title="Fermer">×</button><h3>🌍 Position du réseau</h3>
-      <p class="note">Choisissez le pays où est installé le réseau (puis l’État pour les États-Unis). La carte calcule elle-même la zone de relief la plus proche ; la position pourra être affinée plus tard.</p>
+      <p class="note">Choisissez le continent, puis le pays où est installé le réseau (puis l’État pour les États-Unis). La carte calcule elle-même la zone de relief la plus proche ; la position pourra être affinée plus tard.</p>
       <div class="parametres">
-        <label>Pays du réseau <select name="pays" style="width:230px"><option value="">— choisir —</option>${optionsPaysParContinent}</select></label>
+        <label>Continent <select name="continent" style="width:230px"><option value="">— choisir —</option>${continentsPresents.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label>
+        <label id="champ-pays-monde" hidden>Pays du réseau <select name="pays" style="width:230px"></select></label>
         <label id="champ-etat-monde" hidden>État de ce pays <select name="etat" style="width:230px"></select></label>
       </div>
       <div class="actions-prop"><button type="button" class="principal" data-ok disabled>Confirmer la position</button><button type="button" data-precis>Saisir des coordonnées précises…</button></div>
       <p class="erreur" data-retour></p>`;
-    const selPays = d.querySelector('[name=pays]'), champEtat = d.querySelector('#champ-etat-monde'), selEtat = d.querySelector('[name=etat]'), btnOk = d.querySelector('[data-ok]');
-    // Changer de pays refait la liste des États ; changer d'État ne fait que mettre à jour le bouton (sinon la
-    // liste est reconstruite sous le doigt et la sélection qui vient d'être faite se perd aussitôt).
+    const selContinent = d.querySelector('[name=continent]'), champPays = d.querySelector('#champ-pays-monde'), selPays = d.querySelector('[name=pays]');
+    const champEtat = d.querySelector('#champ-etat-monde'), selEtat = d.querySelector('[name=etat]'), btnOk = d.querySelector('[data-ok]');
+    // Changer de continent, de pays ou d'État refait la liste suivante ; seul le dernier niveau choisi met à
+    // jour le bouton (sinon la liste est reconstruite sous le doigt et la sélection qui vient d'être faite se
+    // perd aussitôt).
     const majBouton = () => {
       const etats = (window.ETATS_MONDE || {})[selPays.value];
       btnOk.disabled = !selPays.value || !!(etats && etats.length && !selEtat.value);
+    };
+    selContinent.onchange = () => {
+      const liste = pays.filter((p) => p.continent === selContinent.value);
+      if (liste.length) {
+        champPays.hidden = false;
+        selPays.innerHTML = `<option value="">— choisir —</option>${liste.map((p) => `<option value="${p.code}" data-lat="${p.lat}" data-lon="${p.lon}">${esc(p.nom)}</option>`).join('')}`;
+      } else { champPays.hidden = true; selPays.innerHTML = ''; }
+      champEtat.hidden = true; selEtat.innerHTML = '';
+      majBouton();
     };
     selPays.onchange = () => {
       const etats = (window.ETATS_MONDE || {})[selPays.value];
