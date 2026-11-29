@@ -2,6 +2,16 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.14.3
+
+### 🖱️ Enriched right-click menu, and UTM coordinates
+- **The map's right-click context menu gains six quick-read actions**, ahead of the existing ones (coverage, link, profile): center/zoom on the point, copy a link that reopens the map there, read the point's altitude (without running a full coverage calculation — works on both the French IGN relief and the worldwide Copernicus relief), find the nearest Meshtastic/MeshCore node, show the place name at that point, and export the point as GPX. The menu stays generic and reusable for future actions.
+- **UTM coordinates join GPS/DMS/DFCI** everywhere those formats already showed up (node sheets, sites, high points…), not just in the new menu. DFCI (the French grid used by firefighters) keeps disabling itself outside metropolitan France, as before.
+- Place name lookup uses Photon (OpenStreetMap), the same service already used for address search, instead of a France-only API.
+
+### 🌍 Country picker: fix for custom-named zones
+- A zone saved with a chosen name (e.g. "Texas, United States") no longer gets silently overwritten by its raw coordinates ("30°N–31°N · 98°W–97°W") the next time it's displayed.
+
 ## 1.14.2
 
 ### 🌍 Country picker: real two-level selection (Continent → Country)
