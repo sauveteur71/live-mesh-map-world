@@ -779,6 +779,19 @@ app.post('/api/relief/cache', async (req, res) => {
   res.json({ ok: true, purge, ...etatCacheRelief() });
 });
 app.get('/api/relief/etat', (req, res) => res.json({ ...R(req).etat(), emprise: R(req).emprise() }));
+// Altitude d'un point isolé (menu contextuel de la carte) : lecture directe du MNT déjà en mémoire, sans
+// lancer de calcul de couverture. Le relief grossier (en attendant le MNT précis) est accepté : une altitude
+// approchée tout de suite vaut mieux qu'une attente de plusieurs minutes pour ce simple affichage. Fonctionne
+// partout : R() choisit le MNT IGN (France) ou le carré Copernicus GLO-30 du point (reste du monde).
+app.get('/api/relief/altitude', async (req, res) => {
+  const lat = Number(req.query.lat), lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return res.status(400).json({ erreur: 'Point invalide' });
+  const RR = R(req, { lat, lon });
+  await reliefPret(RR, 4000, true);
+  if (!RR.pret() && !(RR.utilisable && RR.utilisable())) return res.json({ alt: null });
+  const a = RR.altitude(lat, lon);
+  res.json({ alt: Number.isFinite(a) ? Math.round(a) : null });
+});
 app.get('/api/relief/sommets', (req, res) => {
   res.json(R(req).sommets().map((s) => ({ id: s.id, nom: s.nom, lat: s.lat, lon: s.lon, alt: s.alt, source: s.source, dominance: s.dominance, dansZone: s.dansZone, couverturePct: s.couverturePct, couvertureKm2: s.couvertureKm2, rang: s.rang, rangPlan: s.rangPlan, acces: s.acces || null })));
 });
@@ -1035,6 +1048,8 @@ app.get('/api/relief/couverture/:id.png', (req, res) => {
   res.end(r.image);
 });
 
+// En-tête attendu par les services publics gratuits sans clé (Photon de Komoot, IGN) : un User-Agent identifiable
+const UA_GEOCODAGE = { 'User-Agent': 'live-mesh-map-world/1.0 (+https://github.com/sauveteur71/live-mesh-map-world)' };
 // ---- Recherche de lieux (OpenStreetMap via Photon + adresses IGN), avec cache ---------------
 const cacheRecherche = new Map();
 const sansAccents = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-']/g, ' ');
@@ -1053,10 +1068,9 @@ app.get('/api/recherche', async (req, res) => {
   const mots = sansAccents(q).split(/\s+/).filter((m) => m.length > 2 && !['les', 'des', 'puy', 'sur', 'statue'].includes(m));
   const locaux = reperes.filter((r) => [r.nom, ...(r.alias || [])].some((n) => { const t = sansAccents(n); return t.includes(sansAccents(q)) || (mots.length && mots.every((m) => t.includes(m))); }))
     .map((r) => ({ type: 'Repère', nom: r.nom, detail: r.detail, lat: r.lat, lon: r.lon, alt: r.alt, zoom: 16 }));
-  const ua = { 'User-Agent': 'live-mesh-map-world/1.0 (+https://github.com/sauveteur71/live-mesh-map-world)' };
   const [osm, ign] = await Promise.all([
-    fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lon}&limit=8&lang=fr`, { headers: ua, signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null),
-    fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lon}&limit=5&index=address`, { headers: ua, signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null),
+    fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lon}&limit=8&lang=fr`, { headers: UA_GEOCODAGE, signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null),
+    fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lon}&limit=5&index=address`, { headers: UA_GEOCODAGE, signal: AbortSignal.timeout(6000) }).then((r) => r.json()).catch(() => null),
   ]);
   const TYPES = { place: 'Lieu-dit', highway: 'Rue', building: 'Bâtiment', amenity: 'Service', tourism: 'Tourisme', historic: 'Monument', natural: 'Nature', leisure: 'Loisir', shop: 'Commerce', man_made: 'Ouvrage', boundary: 'Commune', railway: 'Gare', waterway: 'Cours d’eau', landuse: 'Zone' };
   const sortie = [];
@@ -1080,6 +1094,30 @@ app.get('/api/recherche', async (req, res) => {
   cacheRecherche.set(cle, { t: Date.now(), r });
   if (cacheRecherche.size > 500) cacheRecherche.delete(cacheRecherche.keys().next().value);
   res.json(r);
+});
+
+// Lieu d'un point (menu contextuel de la carte) : géocodage inversé mondial via Photon (Komoot, OpenStreetMap),
+// déjà utilisé ci-dessus pour la recherche de lieux — pas de service franco-français comme l'API Géo de l'État.
+// Mise en cache en mémoire (arrondi à 3 décimales, ≈ 100 m) : un lieu ne change pas, inutile de refaire l'appel
+// à chaque clic.
+const cacheLieu = new Map();
+app.get('/api/lieu', async (req, res) => {
+  const lat = Number(req.query.lat), lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return res.status(400).json({ erreur: 'Point invalide' });
+  const cle = lat.toFixed(3) + ',' + lon.toFixed(3);
+  const c = cacheLieu.get(cle);
+  if (c) return res.json(c);
+  try {
+    const r = await fetch(`https://photon.komoot.io/reverse?lon=${lon.toFixed(5)}&lat=${lat.toFixed(5)}`, { headers: UA_GEOCODAGE, signal: AbortSignal.timeout(8000) });
+    const j = r.ok ? await r.json() : null;
+    const p = (j && j.features && j.features[0] && j.features[0].properties) || null;
+    const nom = (p && (p.city || p.name || p.county || p.state)) || null;
+    const detail = p ? [p.state && p.state !== nom ? p.state : null, p.country].filter(Boolean).join(' · ') : null;
+    const sortie = { nom, detail: (nom && detail) || null };
+    cacheLieu.set(cle, sortie);
+    if (cacheLieu.size > 2000) cacheLieu.delete(cacheLieu.keys().next().value);
+    res.json(sortie);
+  } catch (e) { res.status(503).json({ erreur: 'Service de lieu injoignable : ' + e.message }); }
 });
 
 app.get('/api/rejeu', (req, res) => {
