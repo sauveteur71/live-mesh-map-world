@@ -2,6 +2,11 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.14.4
+
+### 📡 Public channel directory
+- New endpoint `/api/public/rejoindre`: a stable, CORS-enabled read of the reference channel(s) the administrator has published on the "Join the network" page — so an outside site (a directory, a showcase page) can display the channel's link and QR code without scraping the map itself.
+
 ## 1.14.3
 
 ### 🖱️ Enriched right-click menu, and UTM coordinates
