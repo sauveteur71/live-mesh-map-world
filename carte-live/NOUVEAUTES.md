@@ -2,6 +2,15 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.26.0
+
+### 🛤️ Radio routes: follow a declared relay chain over time
+- **New screen, Tools › 🛤️ Radio routes** (manager to view, administrator to create, edit or delete): declare a radio route — a name and an ordered list of nodes meant to relay each other (e.g. crisis command post → relay A → relay B → a town hall). Each pair of consecutive nodes forms a segment.
+- **Automatic evaluation every 15 minutes**, from the radio links actually measured (the same data as the Network tab: link seen between two nodes, either direction, any source — RF, neighbor, traceroute): a segment is 🟢 green if a link was seen less than 26 h ago, 🟠 orange within 72 h, 🔴 red beyond that or if the two nodes have never talked to each other.
+- **Day-by-day history**, kept indefinitely (like the network's general history): each segment shows one square per day, to prove that a declared backup link actually holds over time — not just at the moment you test it.
+- A renumbered node (firmware 2.8) stays in its routes under its new number, like for teams.
+- See the wiki, new *Radio routes* page.
+
 ## 1.25.0
 
 ### 🗺️ Bridging alert sectors with Meshtastic/MeshCore waypoints
