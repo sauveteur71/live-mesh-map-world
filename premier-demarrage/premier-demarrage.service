@@ -1,0 +1,18 @@
+# systemd unit installed by Raspberry Pi Imager's firstrun.sh (see the wiki, "Installation with no command
+# line" page). Runs premier-demarrage.sh after firstrun.sh's own automatic reboot, once the network is ready.
+# Does not run again once the map is installed (ConditionPathExists).
+[Unit]
+Description=Live mesh map: automatic install on first boot
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/boot/firmware/CARTE-LIVE-PRET.txt
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/carte-live-premier-demarrage.sh
+TimeoutStartSec=0
+StandardOutput=append:/var/log/carte-live-premier-demarrage.log
+StandardError=append:/var/log/carte-live-premier-demarrage.log
+
+[Install]
+WantedBy=multi-user.target

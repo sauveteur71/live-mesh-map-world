@@ -4,7 +4,7 @@
 
 [![Latest version](https://img.shields.io/github/v/release/sauveteur71/live-mesh-map-world?label=latest%20version)](https://github.com/sauveteur71/live-mesh-map-world/releases/latest)
 
-**Current version: 1.14.4** — [what's new](https://github.com/sauveteur71/live-mesh-map-world/releases/latest) · [all versions](https://github.com/sauveteur71/live-mesh-map-world/releases)
+**Current version: 1.15.0** — [what's new](https://github.com/sauveteur71/live-mesh-map-world/releases/latest) · [all versions](https://github.com/sauveteur71/live-mesh-map-world/releases)
 
 Self-hosted **live map, monitoring and remote administration** for [Meshtastic](https://meshtastic.org) and [MeshCore](https://meshcore.co.uk) networks, **anywhere in the world**. It listens to your MQTT broker and/or a radio node, decodes packets, keeps the history, estimates radio coverage from terrain and lets you program your nodes over LoRa.
 
@@ -31,6 +31,8 @@ curl -fsSL https://raw.githubusercontent.com/sauveteur71/live-mesh-map-world/mai
 Then open `http://SERVER_IP:8095`: the wizard creates the admin account, sets the area (“🌍 Outside France: choose the position…”) and the MQTT server. Everything else is done in the map; updates are one click.
 
 > **64-bit required**: an x86-64 or ARM64 CPU **and** a 64-bit system. On a Raspberry Pi, install **Raspberry Pi OS 64-bit** (`dpkg --print-architecture` must answer `arm64`); a 32-bit system (`armhf`) cannot run the map, even on a Pi 4 or 5. Only the Gaulix agent (which links a radio module to the map) also exists in 32-bit. Details: [wiki › Installation](https://github.com/sauveteur71/live-mesh-map-world/wiki/Installation).
+
+**With no command line at all** (Raspberry Pi, town hall, association, non-technical person): flash with Raspberry Pi Imager, paste a small block into `firstrun.sh`, plug in, wait, open a browser — see the wiki, *Installation* page, "With no command line at all" section.
 
 Or by hand: `cp .env.exemple .env` (set at least `DEPARTEMENT`, `RADIO_FREQ_MHZ`, `MQTT_URL`), then `docker compose up -d`.
 

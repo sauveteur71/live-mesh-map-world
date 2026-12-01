@@ -2,6 +2,13 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.15.0
+
+### 🖥️ Install with no command line at all (Raspberry Pi)
+- **New way to install the map on a Raspberry Pi, zero terminal, zero SSH**: flash with Raspberry Pi Imager (Wi-Fi and hostname set in the app, as before), paste a small block of text into the `firstrun.sh` file Imager generates on the card, plug the Pi in, wait, then open a browser. Built for a town hall, an association or a non-technical person.
+- Behind the scenes: a service installs itself on first boot and simply runs `install.sh` (same script, same defaults as the one-command install, unchanged) asking nothing, then writes the address to open onto the boot partition (`CARTE-LIVE-PRET.txt`) and also shows it for 6 hours on a small web page (port 80).
+- See the wiki, *Installation* page, "With no command line at all" section.
+
 ## 1.14.4
 
 ### 📡 Public channel directory
