@@ -130,7 +130,7 @@ function lireChampsSecteur(bloc) {
 }
 function texteForme(g) {
   if (!g) return 'pas encore de forme';
-  return g.forme === 'cercle' ? `cercle de ${g.rayon >= 1000 ? (g.rayon / 1000).toLocaleString('fr-FR') + ' km' : g.rayon + ' m'} de rayon` : `polygone à ${g.points.length} sommets`;
+  return g.forme === 'cercle' ? `cercle de ${window.formatDistance ? formatDistance(g.rayon) : (g.rayon >= 1000 ? (g.rayon / 1000).toLocaleString('fr-FR') + ' km' : g.rayon + ' m')} de rayon` : `polygone à ${g.points.length} sommets`;
 }
 function montrerApercu(g) {
   if (crise.apercu) { crise.apercu.remove(); crise.apercu = null; }

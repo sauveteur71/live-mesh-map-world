@@ -79,7 +79,7 @@
   fonds[fondChoisi].addTo(carte);
   L.control.layers(fonds, null, { position: 'topright', collapsed: true }).addTo(carte);
   carte.on('baselayerchange', (e) => memo('fond', e.name));
-  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte);
+  L.control.scale({ imperial: window.UNITES === 'imperial', position: 'bottomleft' }).addTo(carte);
   // Position sous le curseur : coordonnées, locator et DFCI, pour se repérer et dicter une position
   const pointeur = L.control({ position: 'bottomright' });
   pointeur.onAdd = () => { const d = L.DomUtil.create('div', 'pointeur'); d.innerHTML = '&nbsp;'; return d; };
@@ -233,7 +233,7 @@
       ${est ? `<div class="resultat"><div>Position la plus probable (${c.utilises || c.nb} relevés${c.ecartes.length ? `, ${c.ecartes.length} écarté(s)` : ''})</div>
         <b class="grand mono">${est.lat.toFixed(5)}, ${est.lon.toFixed(5)}</b> <button class="mini" data-copier="${est.lat.toFixed(5)}, ${est.lon.toFixed(5)}">Copier</button><br>
         <span class="mono">${Gonio.versLocator(est.lat, est.lon, 8)}</span>${window.DFCI ? ` · DFCI <span class="mono">${esc(DFCI.versDfci(est.lat, est.lon) || '–')}</span>` : ''}<br>
-        <span class="note">Zone à 95 % : ellipse de ${fmt(c.ellipse.grandAxeM / 1000, 1)} × ${fmt(c.ellipse.petitAxeM / 1000, 1)} km (demi-axes). Première indication à confirmer sur le terrain : réflexions sur le relief et les bâtiments possibles.</span></div>`
+        <span class="note">Zone à 95 % : ellipse de ${window.formatDistance ? formatDistance(c.ellipse.grandAxeM) : fmt(c.ellipse.grandAxeM / 1000, 1) + ' km'} × ${window.formatDistance ? formatDistance(c.ellipse.petitAxeM) : fmt(c.ellipse.petitAxeM / 1000, 1) + ' km'} (demi-axes). Première indication à confirmer sur le terrain : réflexions sur le relief et les bâtiments possibles.</span></div>`
       : `<p class="note">${c && c.nb >= 2 ? 'Les relèvements ne se croisent pas devant les équipes : vérifiez les gisements (vrais, pas magnétiques) et les positions.' : 'Il faut au moins deux relèvements, de deux endroits éloignés, pour situer l’émetteur.'}</p>`}
       ${enCours ? `<h3>Diffusion aux équipes</h3>
       <div class="bandeau diffusion">
@@ -259,7 +259,7 @@
       <p class="note">Par radio : depuis le nœud associé à son compte, un membre envoie « <b class="mono">GONIO 125</b> » ou « <b class="mono">GIS 125/5</b> » (gisement puis incertitude) ; le relevé arrive ici avec la position du nœud.</p>` : `<p class="note">Recherche clôturée le ${heure(r.fin)}${r.resultat ? ' : ' + esc(r.resultat) : ''}.</p>`}
       <h3>Relevés (${r.releves.length})</h3>
       ${r.releves.length ? r.releves.slice().reverse().map((x) => { const rs = c && c.residus[x.id]; const ecarte = c && c.ecartes.includes(x.id); return `<div class="entree ${x.retire ? 'retire' : ''}"><div class="tete"><b>${heure(x.heure)}</b><span>${esc(x.auteur)}</span>${x.equipe ? `<span><i class="equipe-pastille" style="background:${couleurEquipe(x.equipe)}"></i>${esc(nomEquipe(x.equipe))}</span>` : ''}${x.origine === 'radio' ? '<span class="type">radio</span>' : ''}</div>
-        <div class="corps"><b>${fmt(x.gisement, 1)}°</b> ±${fmt(x.incertitude, 1)}° depuis <span class="mono">${Gonio.versLocator(x.lat, x.lon, 8)}</span> (${esc(x.source)})${x.force ? ' · ' + esc(x.force) : ''}${rs && !x.retire ? ` · écart ${fmt(rs.ecartDeg, 1)}° à ${fmt(rs.distanceM / 1000, 1)} km` : ''}${ecarte ? ' · <b class="erreur">écarté (tourne le dos aux autres)</b>' : ''}${x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : ''}
+        <div class="corps"><b>${fmt(x.gisement, 1)}°</b> ±${fmt(x.incertitude, 1)}° depuis <span class="mono">${Gonio.versLocator(x.lat, x.lon, 8)}</span> (${esc(x.source)})${x.force ? ' · ' + esc(x.force) : ''}${rs && !x.retire ? ` · écart ${fmt(rs.ecartDeg, 1)}° à ${window.formatDistance ? formatDistance(rs.distanceM) : fmt(rs.distanceM / 1000, 1) + ' km'}` : ''}${ecarte ? ' · <b class="erreur">écarté (tourne le dos aux autres)</b>' : ''}${x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : ''}
         ${!x.retire && enCours ? `<div class="ligne-champs"><label class="mini-champ" title="Corriger l’équipe qui a fait ce relevé (couleur du trait)">Équipe <select data-releve-equipe="${x.id}"><option value="">— aucune —</option>${E.equipes.map((e) => `<option value="${e.id}" ${e.id === x.equipe ? 'selected' : ''}>● ${esc(e.nom)}</option>`).join('')}</select></label><button class="mini" data-retirer="${x.id}">Retirer du calcul</button></div>` : ''}</div></div>`; }).join('') : '<div class="vide">Aucun relevé.</div>'}` : '<p class="note">Ouvrez une recherche pour saisir les relevés des équipes.</p>'}`;
     if ($('#g-gis')) { $('#g-gis').value = gardes.gis; $('#g-inc').value = gardes.inc; $('#g-force').value = gardes.force; $('#g-note').value = gardes.note; $('#g-loc').value = gardes.loc; }
     $('#g-recherche').onchange = () => { rechercheChoisie = $('#g-recherche').value; memo('recherche', rechercheChoisie); rendreGonio(); cadrerGonio(); };

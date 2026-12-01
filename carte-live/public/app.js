@@ -83,6 +83,10 @@ const etat = {
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (v, d = 1, u = '') => (v == null || Number.isNaN(v) ? '–' : Number(v).toFixed(d).replace('.', ',') + u);
+// Distance déjà calculée en kilomètres (comme un peu partout ici) → texte dans l'unité choisie par le visiteur
+// (km ou mi, voir /unites.js). Simple relais de window.formatDistance (qui prend des mètres) : jamais de
+// conversion stockée, uniquement à l'affichage. Repli sur l'ancien format « X km » si /unites.js n'est pas chargé.
+const fmtDist = (km, d = 1) => (km == null || Number.isNaN(Number(km)) ? '–' : window.formatDistance ? window.formatDistance(Number(km) * 1000, { decimalesKm: d }) : fmt(km, d, ' km'));
 const idHex = (num) => '!' + (num >>> 0).toString(16).padStart(8, '0');
 const nomNoeud = (num) => {
   const n = etat.noeuds.get(num);
@@ -576,7 +580,7 @@ function dessinerLiens() {
       `<b>${esc(nomNoeud(l.a))} ↔ ${esc(nomNoeud(l.b))}</b><br>` +
         `${{ rf: 'Liaison radio directe', voisinage: 'Voisinage déclaré', traceroute: 'Traceroute' }[l.source]}` +
         `<br>SNR ${fmt(l.snr, 1, ' dB')}${l.rssi != null ? ' · RSSI ' + fmt(l.rssi, 0, ' dBm') : ''}` +
-        `<br>${l.nb} observation${l.nb > 1 ? 's' : ''} · ${dist != null ? fmt(dist, 1, ' km') : ''} · ${ilYa(l.dernierVu)}` +
+        `<br>${l.nb} observation${l.nb > 1 ? 's' : ''} · ${dist != null ? fmtDist(dist, 1) : ''} · ${ilYa(l.dernierVu)}` +
         (l.suspect
           ? '<br><b style="color:' + COULEUR_SUSPECT + '">⚠ Liaison invraisemblable</b><br>Distance bien supérieure à la portée plausible du preset radio : probable pont MQTT distant qui réémet localement en LoRa un paquet reçu depuis un réseau lointain, plutôt qu’une vraie réception radio directe.'
           : ''),
@@ -603,7 +607,7 @@ function ficheLiaison(a, b) {
   const d = distanceKm(na, nb);
   const suspecte = [...sens(na.num, nb.num), ...sens(nb.num, na.num)].some((x) => x.suspect);
   $('#fiche-contenu').innerHTML = `<h2>Liaison</h2>
-    <div class="ident"><a href="#" data-ouvrir="${a}">${esc(nomNoeud(a))}</a> ↔ <a href="#" data-ouvrir="${b}">${esc(nomNoeud(b))}</a>${d != null ? ' · ' + fmt(d, 1, ' km') : ''}</div>
+    <div class="ident"><a href="#" data-ouvrir="${a}">${esc(nomNoeud(a))}</a> ↔ <a href="#" data-ouvrir="${b}">${esc(nomNoeud(b))}</a>${d != null ? ' · ' + fmtDist(d, 1) : ''}</div>
     ${suspecte ? `<p class="note" style="color:${COULEUR_SUSPECT}">⚠ Liaison invraisemblable : distance bien supérieure à la portée plausible du preset radio local. Probablement un pont MQTT distant qui réémet localement en LoRa un paquet reçu depuis un réseau lointain, plutôt qu’une vraie réception radio directe.</p>` : ''}
     ${bloc(na, nb)}${bloc(nb, na)}
     <div class="actions-prop"><button class="principal" id="liaison-profil">⛰️ Profil de relief et bilan de liaison</button><button data-ouvrir="${a}">Fiche ${esc(nomNoeud(a))}</button><button data-ouvrir="${b}">Fiche ${esc(nomNoeud(b))}</button></div>
@@ -1014,7 +1018,7 @@ async function chargerAsymetrie() {
   z.innerHTML = (n ? '' : '<div class="vide">Aucune anomalie : les liaisons observées fonctionnent dans les deux sens.</div>')
     + (sd.length ? '<h4>Relais « sourds » : émettent bien, entendent mal</h4>' + sd.map((x) => { items.push({ type: 'sd', x }); return ligne(items.length - 1, `${esc(x.nom)} <span class="pastille attention">≈ ${fmt(x.ecartDb, 0, ' dB')}</span>`, `entend environ ${fmt(x.ecartDb, 0, ' dB')} moins bien que ses voisins ne l’entendent (${x.nbConcordants} voisins sur ${x.nbVoisins})${x.puissanceConnue ? '' : ' · puissance d’émission inconnue : renseignez-la dans la fiche d’installation'}`, 'détail ›'); }).join('') + '<p class="note">Causes probables, de la plus fréquente à la plus rare : émetteurs puissants sur le site (téléphonie, FM, TNT, réseaux pros) qui saturent le récepteur → filtre passe-bande 868 MHz, antenne éloignée des autres ; « RX boosted gain » désactivé ; bruit local (alimentation à découpage, panneau solaire, régulateur, écran) ; étage d’entrée du module endommagé. Un câble ou une antenne défectueux pénalisent l’émission autant que la réception : ils ne créent pas cet écart.</p>' : '')
     + (ia.length ? '<h4>Entendent leurs voisins, mais personne ne les entend</h4>' + ia.map((x) => { items.push({ type: 'ia', x }); return ligne(items.length - 1, esc(x.nom), `entend ${x.entend} nœud${x.entend > 1 ? 's' : ''} en direct (${esc(x.voisins.slice(0, 3).join(', '))}${x.voisins.length > 3 ? '…' : ''}), mais aucun ne le reçoit`, '📡✖'); }).join('') : '')
-    + (su.length ? '<h4>À sens unique</h4>' + su.map((x) => { items.push({ type: 'su', x }); return ligne(items.length - 1, `${esc(x.nomEntendu)} n’entend pas ${esc(x.nomEntend)}`, `${x.preuve === 'voisinage' ? 'd’après son rapport de voisinage · ' : ''}alors que ${esc(x.nomEntend)} l’entend (${x.nb} fois${x.snr != null ? ', SNR ' + fmt(x.snr, 1, ' dB') : ''})${x.distanceKm != null ? ' · ' + fmt(x.distanceKm, 1, ' km') : ''}`, '→ ✖'); }).join('') : '')
+    + (su.length ? '<h4>À sens unique</h4>' + su.map((x) => { items.push({ type: 'su', x }); return ligne(items.length - 1, `${esc(x.nomEntendu)} n’entend pas ${esc(x.nomEntend)}`, `${x.preuve === 'voisinage' ? 'd’après son rapport de voisinage · ' : ''}alors que ${esc(x.nomEntend)} l’entend (${x.nb} fois${x.snr != null ? ', SNR ' + fmt(x.snr, 1, ' dB') : ''})${x.distanceKm != null ? ' · ' + fmtDist(x.distanceKm, 1) : ''}`, '→ ✖'); }).join('') : '')
     + (de.length ? '<h4>Déséquilibrées (écart ≥ 10 dB)</h4>' + de.map((x) => { items.push({ type: 'de', x }); return ligne(items.length - 1, `${esc(x.nomA)} ↔ ${esc(x.nomB)}`, `${fmt(x.snrFort, 1, ' dB')} dans un sens, ${fmt(x.snrFaible, 1, ' dB')} dans l’autre`, `${fmt(x.ecart, 0, ' dB')}`); }).join('') : '')
     + (n ? '<p class="note">Causes fréquentes : relais sur un point haut plus bruité (il entend moins bien), puissances ou antennes différentes, antenne mal accordée, câble abîmé. Un nœud « que personne n’entend » émet probablement trop faiblement ou trop bas pour ses voisins. Seuls les nœuds qui disent ce qu’ils entendent sont jugés : passerelles MQTT et nœuds dont le module Voisinage est actif (avec « Envoyer aussi en LoRa » pour un relais sans MQTT).</p>' : '');
   z.querySelectorAll('[data-asym]').forEach((el) => (el.onclick = () => montrerAsymetrie(items[Number(el.dataset.asym)])));
@@ -3123,7 +3127,7 @@ async function ouvrirFiche(num) {
     ['Matériel', n.materiel || '–'],
     ['Firmware', n.firmware || '–'],
   ];
-  if (n.temperature != null) mesures.push(['Température', fmt(n.temperature, 1, ' °C')]);
+  if (n.temperature != null) mesures.push(['Température', window.formatTemperature ? formatTemperature(n.temperature) : fmt(n.temperature, 1, ' °C')]);
   if (n.humidite != null) mesures.push(['Humidité', fmt(n.humidite, 0, ' %')]);
   if (n.pression != null) mesures.push(['Pression', fmt(n.pression, 0, ' hPa')]);
   if (n.statsLocales) {
@@ -3134,7 +3138,7 @@ async function ouvrirFiche(num) {
   const voisins = d.voisins.slice(0, 30).map((v) => `<tr data-num="${v.num}">
       <td><span style="color:${couleurSnr(v.snrEntendu ?? v.snrEmis)}">●</span> ${esc(v.nom)}</td>
       <td class="num">${fmt(v.snrEntendu, 1)}</td><td class="num">${fmt(v.snrEmis, 1)}</td>
-      <td class="num">${v.distanceKm != null ? fmt(v.distanceKm, 1) : '–'}</td><td class="num">${fmt(v.part, 1, ' %')}</td>
+      <td class="num">${v.distanceKm != null ? fmt(window.distanceValeur ? distanceValeur(v.distanceKm, 1) : v.distanceKm, 1) : '–'}</td><td class="num">${fmt(v.part, 1, ' %')}</td>
       <td class="num">${n.lat != null && etat.noeuds.get(v.num) && etat.noeuds.get(v.num).lat != null ? `<button class="mini" data-profil="${v.num}" title="Profil de relief et bilan de liaison">⛰</button>` : ''}</td></tr>`).join('');
   const receptions = d.receptions.map((r) => `<tr data-num="${r.passerelle}"><td>${esc(r.nom)}</td><td class="num">${r.nb}</td><td class="num">${fmt(r.snr, 1)}</td><td class="num">${fmt(r.rssi, 0)}</td><td class="num">${r.sauts_min ?? '–'}</td></tr>`).join('');
 
@@ -3182,7 +3186,14 @@ async function ouvrirFiche(num) {
     ${courbe(d.telemetrie, 'batterie', 'Batterie', ' %', 0) || ''}
     ${courbe(d.telemetrie, 'canal', 'Occupation du canal', ' %', 1, s.canalPourcent) || ''}
     ${courbe(d.telemetrie, 'emission', 'Temps d’émission', ' %', 2) || ''}
-    ${courbe(d.telemetrie, 'temperature', 'Température', ' °C', 1) || ''}
+    ${(() => {
+      // Courbe de température : converties en °F pour un visiteur en unités impériales (l'axe et les points,
+      // pas seulement le texte, car le tracé se cale sur les valeurs qu'on lui donne) ; mêmes données brutes
+      // en base (°C), rien n'est jamais stocké converti.
+      const imp = window.UNITES === 'imperial';
+      const ptsTemp = imp ? d.telemetrie.map((p) => (p.temperature == null ? p : { ...p, temperature: p.temperature * 9 / 5 + 32 })) : d.telemetrie;
+      return courbe(ptsTemp, 'temperature', 'Température', imp ? ' °F' : ' °C', 1);
+    })() || ''}
     ${d.telemetrie.length < 2 ? '<div class="vide">Pas encore assez de télémétrie.</div>' : ''}
     </div>
     <div data-pf="voisins" hidden>
@@ -3191,7 +3202,7 @@ async function ouvrirFiche(num) {
     <h4>Entendu par</h4>
     <div id="entendu-par"><div class="vide">Chargement…</div></div>
     <h4>Voisins radio (${d.voisins.length})</h4>
-    ${voisins ? `<table class="voisins"><thead><tr><th>Nœud</th><th class="num">SNR reçu</th><th class="num">SNR émis</th><th class="num">km</th><th class="num">Part</th><th></th></tr></thead><tbody>${voisins}</tbody></table>` : '<div class="vide">Aucun lien direct connu.</div>'}
+    ${voisins ? `<table class="voisins"><thead><tr><th>Nœud</th><th class="num">SNR reçu</th><th class="num">SNR émis</th><th class="num">${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'}</th><th class="num">Part</th><th></th></tr></thead><tbody>${voisins}</tbody></table>` : '<div class="vide">Aucun lien direct connu.</div>'}
     </div>
     <div data-pf="config" hidden>
     <div class="grille">
@@ -3325,7 +3336,7 @@ function afficherCouverture(n, voisins) {
     pts.push([o.lat, o.lon]);
     L.polyline([[n.lat, n.lon], [o.lat, o.lon]], { color: couleurSnr(snr), weight: 2, opacity: 0.8, pane: 'traces' }).addTo(groupe);
     L.circleMarker([o.lat, o.lon], { radius: 9, color: couleurSnr(snr), weight: 2, fillOpacity: 0.35, pane: 'traces' })
-      .bindTooltip(`<b>${esc(v.nom)}</b><br>${v.distanceKm != null ? fmt(v.distanceKm, 1, ' km') : ''} · SNR ${fmt(snr, 1, ' dB')}`, { className: 'info' })
+      .bindTooltip(`<b>${esc(v.nom)}</b><br>${v.distanceKm != null ? fmtDist(v.distanceKm, 1) : ''} · SNR ${fmt(snr, 1, ' dB')}`, { className: 'info' })
       .addTo(groupe);
   }
   const enveloppe = enveloppeConvexe(pts);
@@ -3371,7 +3382,7 @@ async function calculerProfil() {
   const coul = b.marge >= 10 ? 'var(--ok)' : b.marge >= 0 ? 'var(--attention)' : 'var(--critique)';
   const mes = (m) => (m ? `${fmt(m.snr, 1, ' dB')} <small>(${m.source === 'rf' ? 'radio' : m.source}, ${m.nb} obs.)</small>` : '–');
   sortie.innerHTML = `
-    <div class="profil-titre"><b>${esc(r.a.nom)}</b> → <b>${esc(r.b.nom)}</b> · ${fmt(r.distanceKm, 2, ' km')} · ${esc(r.preset)}</div>
+    <div class="profil-titre"><b>${esc(r.a.nom)}</b> → <b>${esc(r.b.nom)}</b> · ${fmtDist(r.distanceKm, 2)} · ${esc(r.preset)}</div>
     ${graphiqueProfil(r)}
     <div class="verdict" style="border-color:${coul}">${esc(r.verdict)}</div>
     <div class="grille">
@@ -3384,7 +3395,7 @@ async function calculerProfil() {
       ${r.a.num != null && r.b.num != null ? `<div class="mesure"><span>SNR mesuré ${esc(r.a.nom.slice(0, 10))} → ${esc(r.b.nom.slice(0, 10))}</span><b>${mes(r.mesure.aVersB)}</b></div>
       <div class="mesure"><span>SNR mesuré ${esc(r.b.nom.slice(0, 10))} → ${esc(r.a.nom.slice(0, 10))}</span><b>${mes(r.mesure.bVersA)}</b></div>` : ''}
       ${[['A', r.a, f.ha.value, r.serie[0]], ['B', r.b, f.hb.value, r.serie[r.serie.length - 1]]].map(([k, o, h, p]) => `<div class="mesure"><span>Antenne ${k} · ${esc(String(o.nom).slice(0, 14))}</span><b>${fmt(Number(h), 1, ' m')} au-dessus du sol <small>(sol ${fmt(p.sol ?? p.solCourbe, 0, ' m')} → antenne ${fmt((p.sol ?? p.solCourbe) + Number(h), 0, ' m')})</small></b></div>`).join('')}
-      <div class="mesure"><span>Obstacle principal</span><b>à ${fmt(r.obstacle.distanceKm, 1, ' km')} · ${r.obstacle.degagementM >= 0 ? `dégagement ${fmt(r.obstacle.degagementM, 0, ' m')}` : `dépasse la visée de ${fmt(-r.obstacle.degagementM, 0, ' m')}`}</b></div>
+      <div class="mesure"><span>Obstacle principal</span><b>à ${fmtDist(r.obstacle.distanceKm, 1)} · ${r.obstacle.degagementM >= 0 ? `dégagement ${window.formatAltitude ? formatAltitude(r.obstacle.degagementM) : fmt(r.obstacle.degagementM, 0, ' m')}` : `dépasse la visée de ${window.formatAltitude ? formatAltitude(-r.obstacle.degagementM) : fmt(-r.obstacle.degagementM, 0, ' m')}`}</b></div>
     </div>
     <div class="actions-prop"><button type="button" id="profil-3d" title="Visée et zone de Fresnel posées sur le relief, à faire tourner (nouvel onglet)">🏔️ Voir ce profil en 3D</button></div>
     <p class="note">Survolez le profil pour lire l’altitude ; cliquez pour voir l’endroit sur la carte.</p>
@@ -3413,7 +3424,7 @@ function graphiqueProfil(r) {
   for (let z = Math.ceil(zmin / pas) * pas; z <= zmax; z += pas) grad.push(`<line x1="${m.g}" x2="${W - m.d}" y1="${y(z)}" y2="${y(z)}" class="grille-svg"/><text x="${m.g - 4}" y="${y(z) + 3}" text-anchor="end">${Math.round(z)}</text>`);
   const kms = [];
   const pasKm = D > 20000 ? 5000 : D > 8000 ? 2000 : 1000;
-  for (let d = 0; d <= D; d += pasKm) kms.push(`<text x="${x(d)}" y="${H - 8}" text-anchor="middle">${d / 1000} km</text>`);
+  for (let d = 0; d <= D; d += pasKm) kms.push(`<text x="${x(d)}" y="${H - 8}" text-anchor="middle">${window.formatDistance ? formatDistance(d, { decimalesKm: d % 1000 ? 1 : 0 }) : d / 1000 + ' km'}</text>`);
   return `<svg class="profil" viewBox="0 0 ${W} ${H}" role="img" aria-label="Profil de relief">
     ${grad.join('')}${kms.join('')}
     <path d="${sol}" class="sol"/>
@@ -3421,8 +3432,8 @@ function graphiqueProfil(r) {
     <path d="${visee}" class="visee"/>
     <line x1="${x(0)}" x2="${x(0)}" y1="${y(s[0].solCourbe)}" y2="${y(s[0].visee)}" class="mat"/><line x1="${x(D)}" x2="${x(D)}" y1="${y(s[s.length - 1].solCourbe)}" y2="${y(s[s.length - 1].visee)}" class="mat"/>
     <circle cx="${x(0)}" cy="${y(s[0].visee)}" r="4" class="ant"/><circle cx="${x(D)}" cy="${y(s[s.length - 1].visee)}" r="4" class="ant"/>
-    <text x="${x(0) + 6}" y="${y(s[0].visee) - 6}" class="etiq-ant">A ${fmt(s[0].visee - s[0].solCourbe, 1, ' m')}</text>
-    <text x="${x(D) - 6}" y="${y(s[s.length - 1].visee) - 6}" text-anchor="end" class="etiq-ant">B ${fmt(s[s.length - 1].visee - s[s.length - 1].solCourbe, 1, ' m')}</text>
+    <text x="${x(0) + 6}" y="${y(s[0].visee) - 6}" class="etiq-ant">A ${window.formatAltitude ? formatAltitude(s[0].visee - s[0].solCourbe) : fmt(s[0].visee - s[0].solCourbe, 1, ' m')}</text>
+    <text x="${x(D) - 6}" y="${y(s[s.length - 1].visee) - 6}" text-anchor="end" class="etiq-ant">B ${window.formatAltitude ? formatAltitude(s[s.length - 1].visee - s[s.length - 1].solCourbe) : fmt(s[s.length - 1].visee - s[s.length - 1].solCourbe, 1, ' m')}</text>
     <circle cx="${x(ob.d)}" cy="${y(ob.solCourbe)}" r="4" class="obstacle"/>
     <g class="curseur-profil" visibility="hidden"><line y1="${m.h}" y2="${H - m.b}"/><circle r="4"/><rect class="fond-info" rx="4" height="30"/><text class="info-l1"></text><text class="info-l2"></text></g>
     <rect class="zone-profil" x="${m.g}" y="${m.h}" width="${W - m.g - m.d}" height="${H - m.h - m.b}" fill="transparent"/>
@@ -3456,8 +3467,8 @@ function brancherCurseurProfil(r) {
     g.querySelector('line').setAttribute('x1', px); g.querySelector('line').setAttribute('x2', px);
     g.querySelector('circle').setAttribute('cx', px); g.querySelector('circle').setAttribute('cy', py);
     const deg = p.visee - p.solCourbe;
-    const l1 = `${(p.d / 1000).toFixed(2).replace('.', ',')} km · sol ${Math.round(p.sol)} m`;
-    const l2 = deg >= 0 ? `visée ${Math.round(deg)} m au-dessus` : `relief ${Math.round(-deg)} m au-dessus de la visée`;
+    const l1 = `${window.formatDistance ? formatDistance(p.d, { decimalesKm: 2 }) : (p.d / 1000).toFixed(2).replace('.', ',') + ' km'} · sol ${window.formatAltitude ? formatAltitude(p.sol) : Math.round(p.sol) + ' m'}`;
+    const l2 = deg >= 0 ? `visée ${window.formatAltitude ? formatAltitude(deg) : Math.round(deg) + ' m'} au-dessus` : `relief ${window.formatAltitude ? formatAltitude(-deg) : Math.round(-deg) + ' m'} au-dessus de la visée`;
     const larg = Math.max(l1.length, l2.length) * 5.6 + 12;
     const bx = px + larg + 8 > W ? px - larg - 6 : px + 6;
     const fond = g.querySelector('.fond-info');
@@ -3479,8 +3490,8 @@ function brancherCurseurProfil(r) {
     const deg = p.visee - p.solCourbe;
     const div = document.createElement('div');
     div.className = 'popup-lieu';
-    div.innerHTML = `<b>${(p.d / 1000).toFixed(2).replace('.', ',')} km depuis A</b>
-      <div class="meta-longue">Sol ${Math.round(p.sol)} m · ${deg >= 0 ? `visée ${Math.round(deg)} m au-dessus du relief` : `<span style="color:var(--critique)">relief ${Math.round(-deg)} m au-dessus de la visée</span>`}</div>
+    div.innerHTML = `<b>${window.formatDistance ? formatDistance(p.d, { decimalesKm: 2 }) : (p.d / 1000).toFixed(2).replace('.', ',') + ' km'} depuis A</b>
+      <div class="meta-longue">Sol ${window.formatAltitude ? formatAltitude(p.sol) : Math.round(p.sol) + ' m'} · ${deg >= 0 ? `visée ${window.formatAltitude ? formatAltitude(deg) : Math.round(deg) + ' m'} au-dessus du relief` : `<span style="color:var(--critique)">relief ${window.formatAltitude ? formatAltitude(-deg) : Math.round(-deg) + ' m'} au-dessus de la visée</span>`}</div>
       ${blocCoords(p.lat, p.lon, { alt: p.sol })}
       <div class="menu-contexte"><button data-a="retour">↩ Revenir au profil</button><button data-a="effacer">Effacer le tracé</button></div>`;
     div.onclick = (e) => {
@@ -3725,12 +3736,12 @@ function texteRealisme(re) {
   const parts = [];
   if (re.protege) parts.push(`⛔ dans « ${esc(re.protege.nom)} » (${esc(re.protege.type)}) : autorisation difficile`);
   if (re.support) parts.push(`🗼 ${esc(re.support.type)}${re.support.nom ? ' « ' + esc(re.support.nom) + ' »' : ''} à ${re.support.distance} m${re.support.operateur ? ' (' + esc(re.support.operateur) + ')' : ''} : support possible`);
-  parts.push(`⚡ ${re.electricite === 'secteur probable' ? 'secteur probable' : re.electricite === 'secteur à vérifier' ? 'secteur à vérifier' : 'solaire à prévoir'}${re.habitation ? ` (${re.habitation.nom ? esc(re.habitation.nom) + ' à ' : 'habitation à '}${re.habitation.distance < 1000 ? re.habitation.distance + ' m' : fmt(re.habitation.distance / 1000, 1, ' km')})` : ''}`);
+  parts.push(`⚡ ${re.electricite === 'secteur probable' ? 'secteur probable' : re.electricite === 'secteur à vérifier' ? 'secteur à vérifier' : 'solaire à prévoir'}${re.habitation ? ` (${re.habitation.nom ? esc(re.habitation.nom) + ' à ' : 'habitation à '}${window.formatDistance ? formatDistance(re.habitation.distance) : (re.habitation.distance < 1000 ? re.habitation.distance + ' m' : fmtDist(re.habitation.distance / 1000, 1))})` : ''}`);
   return parts.join(' · ');
 }
 function texteAcces(a) {
   if (!a) return 'non évalué (recherche OpenStreetMap en cours ou indisponible)';
-  const d = a.distances, m = (x) => (x < 1000 ? x + ' m' : fmt(x / 1000, 1, ' km'));
+  const d = a.distances, m = (x) => (window.formatDistance ? formatDistance(x) : (x < 1000 ? x + ' m' : fmtDist(x / 1000, 1)));
   const parts = [];
   if (d.voiture != null) parts.push(`route à ${m(d.voiture)}${a.nomVoie ? ' (' + esc(a.nomVoie) + ')' : ''}`);
   if (d['4x4'] != null && d['4x4'] !== d.voiture) parts.push(`piste à ${m(d['4x4'])}`);
@@ -3800,7 +3811,7 @@ function dessinerSommets() {
 // Résultat calculé sur le relief grossier mondial (le relief précis de la zone se télécharge encore)
 function texteApprox(r) {
   const a = r && r.reliefApprox;
-  return a ? `Relief approximatif (≈ ${fmt(a.resolutionKm, 0, ' km')}) : le relief précis se charge (${a.progression || 0} %), le résultat sera recalculé tout seul.` : '';
+  return a ? `Relief approximatif (≈ ${fmtDist(a.resolutionKm, 0)}) : le relief précis se charge (${a.progression || 0} %), le résultat sera recalculé tout seul.` : '';
 }
 function noteApprox(r) { return r && r.approximatif ? `<div class="alerte attention note-approx">⏳ ${esc(texteApprox(r))}</div>` : ''; }
 // Ajoute la mention sous le titre de la fiche, et relance le calcul dans 30 s tant qu'il reste approximatif
@@ -3870,7 +3881,7 @@ function ajouterLiaisonsMesurees(n, voisins) {
     const snr = v.snrEntendu ?? v.snrEmis;
     L.polyline([[n.lat, n.lon], [o.lat, o.lon]], { color: couleurSnr(snr), weight: 2, opacity: 0.9, pane: 'traces' }).addTo(etat.coucheCouverture);
     L.circleMarker([o.lat, o.lon], { radius: 7, color: couleurSnr(snr), weight: 2, fillOpacity: 0.35, pane: 'traces' })
-      .bindTooltip(`<b>${esc(v.nom)}</b><br>Liaison mesurée · SNR ${fmt(snr, 1, ' dB')}${v.distanceKm != null ? ' · ' + fmt(v.distanceKm, 1, ' km') : ''}`, { className: 'info' })
+      .bindTooltip(`<b>${esc(v.nom)}</b><br>Liaison mesurée · SNR ${fmt(snr, 1, ' dB')}${v.distanceKm != null ? ' · ' + fmtDist(v.distanceKm, 1) : ''}`, { className: 'info' })
       .addTo(etat.coucheCouverture);
   }
 }
@@ -4905,7 +4916,7 @@ async function rendreSites() {
   if (!e) { z.innerHTML = choix + '<div class="vide">Modèle de relief indisponible.</div>'; brancherChoixDepartement(); return; }
   const nomDep = e.departement ? `${e.departement.nom || ''} (${e.departement.code})` : '';
   if (e.mnt !== 'pret') {
-    z.innerHTML = choix + `<div class="vide">${e.mnt === 'erreur' ? 'Erreur : ' + esc(e.erreur) : `Chargement du relief IGN ${esc(nomDep)}… ${e.progression || 0} %`}<br><small>Premier chargement d’un département : quelques minutes (relief IGN, points hauts OpenStreetMap, puis classement des sites). Ensuite il est gardé sur le disque.</small>${e.approx ? `<br><small>En attendant, un relief approximatif (≈ ${fmt(e.approx.resolutionKm, 0, ' km')}) sert déjà à la couverture d’un site, du réseau et aux liaisons : résultats marqués « approximatifs », recalculés ensuite.</small>` : ''}</div>`;
+    z.innerHTML = choix + `<div class="vide">${e.mnt === 'erreur' ? 'Erreur : ' + esc(e.erreur) : `Chargement du relief IGN ${esc(nomDep)}… ${e.progression || 0} %`}<br><small>Premier chargement d’un département : quelques minutes (relief IGN, points hauts OpenStreetMap, puis classement des sites). Ensuite il est gardé sur le disque.</small>${e.approx ? `<br><small>En attendant, un relief approximatif (≈ ${fmtDist(e.approx.resolutionKm, 0)}) sert déjà à la couverture d’un site, du réseau et aux liaisons : résultats marqués « approximatifs », recalculés ensuite.</small>` : ''}</div>`;
     brancherChoixDepartement();
     return;
   }
@@ -5097,7 +5108,7 @@ async function relierPoints(a, b, opts = {}) {
     r.bonds.forEach((l, k) => {
       const x = r.chemin[k], y = r.chemin[k + 1];
       L.polyline([[x.lat, x.lon], [y.lat, y.lon]], { color: hexMarge(l.marge), weight: 4, opacity: 0.9, pane: 'traces' })
-        .bindTooltip(`Bond ${k + 1} : ${fmt(l.distance / 1000, 1, ' km')} · marge ${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')}`, { className: 'info', sticky: true }).addTo(g);
+        .bindTooltip(`Bond ${k + 1} : ${fmtDist(l.distance / 1000, 1)} · marge ${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')}`, { className: 'info', sticky: true }).addTo(g);
     });
     r.chemin.forEach((c, k) => {
       pts.push([c.lat, c.lon]);
@@ -5114,13 +5125,13 @@ async function relierPoints(a, b, opts = {}) {
             .bindTooltip(`<b>Variante ${lettre}${String.fromCharCode(97 + j)} pour le relais ${lettre}</b><br>${esc(o.nom || nomSommet(o))} · ${o.alt} m${o.commune ? ' · ' + esc(o.commune) : ''}<br>marge mini ${fmt(o.margeMin, 1, ' dB')}${o.acces ? ' · ' + ACCES[o.acces.type].nom : ''}`, { className: 'info' }).addTo(g);
         });
         L.marker([c.lat, c.lon], { icon: L.divIcon({ className: 'relais-a-installer', html: `<div class="epingle"><b>${lettre}</b></div><i class="pulsation"></i>`, iconSize: [34, 44], iconAnchor: [17, 42] }), pane: 'traces', zIndexOffset: 900 })
-          .bindTooltip(`<b>Relais ${lettre} à installer</b> · ${esc(c.nom || nomSommet(c))}<br>${c.alt} m · antenne ${c.hauteur} m${c.acces ? ' · ' + texteAcces(c.acces) : ''}`, { className: 'info etiquette-relais', permanent: true, direction: 'top', offset: [0, -46] })
+          .bindTooltip(`<b>Relais ${lettre} à installer</b> · ${esc(c.nom || nomSommet(c))}<br>${window.formatAltitude ? formatAltitude(c.alt) : c.alt + ' m'} · antenne ${c.hauteur} m${c.acces ? ' · ' + texteAcces(c.acces) : ''}`, { className: 'info etiquette-relais', permanent: true, direction: 'top', offset: [0, -46] })
           .on('click', () => { const el = document.querySelector(`.etape-relier[data-etape="${k}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('surbrillance'); setTimeout(() => el.classList.remove('surbrillance'), 1500); } })
           .addTo(g);
         return;
       }
       L.marker([c.lat, c.lon], { icon: L.divIcon({ className: 'sommet plan existant-relier', html: `<span>${lettre}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), pane: 'traces', zIndexOffset: 800 })
-        .bindTooltip(`<b>${esc(c.nom || nomSommet(c))}</b><br>${{ depart: 'Départ', arrivee: 'Arrivée', existant: 'Relais existant', nouveau: 'Relais à installer' }[c.type]} · ${c.alt} m`, { className: 'info' }).addTo(g);
+        .bindTooltip(`<b>${esc(c.nom || nomSommet(c))}</b><br>${{ depart: 'Départ', arrivee: 'Arrivée', existant: 'Relais existant', nouveau: 'Relais à installer' }[c.type]} · ${window.formatAltitude ? formatAltitude(c.alt) : c.alt + ' m'}`, { className: 'info' }).addTo(g);
     });
   } else {
     L.polyline(pts, { color: '#ff5c6c', weight: 2, dashArray: '6 6', pane: 'traces' }).addTo(g);
@@ -5130,20 +5141,20 @@ async function relierPoints(a, b, opts = {}) {
     const l = k > 0 ? r.bonds[k - 1] : null;
     const titre = { depart: 'Départ', arrivee: 'Arrivée', existant: 'Relais existant', nouveau: 'Nouveau relais à installer' }[c.type];
     const alt = (r.alternatives || []).find((x) => x.etape === k);
-    return `${l ? `<div class="bond-relier" style="border-color:${couleurMarge(l.marge)}">↓ ${fmt(l.distance / 1000, 1, ' km')} · marge <b style="color:${couleurMarge(l.marge)}">${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')}</b> · ${l.obstacle ? `obstacle à ${fmt(l.obstacle.distanceKm, 1, ' km')}` : 'visibilité directe'}</div>` : ''}
+    return `${l ? `<div class="bond-relier" style="border-color:${couleurMarge(l.marge)}">↓ ${fmtDist(l.distance / 1000, 1)} · marge <b style="color:${couleurMarge(l.marge)}">${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')}</b> · ${l.obstacle ? `obstacle à ${fmtDist(l.obstacle.distanceKm, 1)}` : 'visibilité directe'}</div>` : ''}
       <div class="proposition etape-relier ${c.type}" data-etape="${k}" data-lat="${c.lat}" data-lon="${c.lon}">
         <div class="entete-prop"><span class="lettre">${k === 0 ? 'A' : k === r.chemin.length - 1 ? 'B' : k}</span><b>${esc(c.nom || nomSommet(c))}</b><span class="marge">${titre}</span></div>
-        <div class="meta-longue">${c.alt} m${c.commune ? ' · ' + esc(c.commune) : ''} · antenne ${c.hauteur != null ? c.hauteur : c.type === 'depart' ? hA : c.type === 'arrivee' ? hB : r.parametres.hs} m${c.type === 'nouveau' ? ` · Accès : ${texteAcces(c.acces)}` : ''}</div>
+        <div class="meta-longue">${window.formatAltitude ? formatAltitude(c.alt) : c.alt + ' m'}${c.commune ? ' · ' + esc(c.commune) : ''} · antenne ${c.hauteur != null ? c.hauteur : c.type === 'depart' ? hA : c.type === 'arrivee' ? hB : r.parametres.hs} m${c.type === 'nouveau' ? ` · Accès : ${texteAcces(c.acces)}` : ''}</div>
         ${c.type === 'nouveau' ? blocCoords(c.lat, c.lon, { alt: c.alt, couv: { nom: c.nom || nomSommet(c), h: c.hauteur || 6 } }) : ''}
         ${alt && alt.options.length ? `<details class="alt-relier"><summary>Autres emplacements possibles (${alt.options.length})</summary>${alt.options.map((o, j) => `<div class="ligne-alt" data-lat="${o.lat}" data-lon="${o.lon}"><b class="repere-alt">${k}${String.fromCharCode(97 + j)}</b> ${esc(o.nom || nomSommet(o))} · ${o.alt} m${o.commune ? ' · ' + esc(o.commune) : ''} · marge mini ${fmt(o.margeMin, 1, ' dB')} ${o.acces ? ACCES[o.acces.type].icone : ''}</div>`).join('')}</details>` : ''}
       </div>`;
   };
   $('#fiche-contenu').innerHTML = `<h2>Relier ${esc(a.nom)} → ${esc(b.nom)}</h2>
-    <div class="ident">${fmt(r.distanceKm, 1, ' km')} à vol d’oiseau · ${esc(r.parametres.preset)} · antennes : relais ${r.parametres.hs} m, extrémités ${hA} / ${hB} m${r.filtreAcces !== 'tous' ? ` · sites ${esc(ACCES[r.filtreAcces] ? ACCES[r.filtreAcces].nom : r.filtreAcces)}` : ''}</div>
+    <div class="ident">${fmtDist(r.distanceKm, 1)} à vol d’oiseau · ${esc(r.parametres.preset)} · antennes : relais ${r.parametres.hs} m, extrémités ${hA} / ${hB} m${r.filtreAcces !== 'tous' ? ` · sites ${esc(ACCES[r.filtreAcces] ? ACCES[r.filtreAcces].nom : r.filtreAcces)}` : ''}</div>
     ${!r.possible ? `<div class="alerte attention">✖ ${esc(r.raison)}</div><p class="note">Essayez des antennes plus hautes aux extrémités, ou choisissez un accès moins exigeant ci-dessous.</p>`
       : r.nouveaux === 0 && r.chemin.length === 2 ? `<div class="alerte info-lecture">✔ <b>Liaison directe possible</b> sans relais (marge ${r.direct.marge >= 0 ? '+' : ''}${fmt(r.direct.marge, 1, ' dB')}).</div>`
       : `<div class="alerte ${r.nouveaux ? 'attention' : 'info-lecture'}">${r.nouveaux ? `⚠ Il faut <b>${r.nouveaux} nouveau${r.nouveaux > 1 ? 'x' : ''} relais</b>` : '✔ Possible avec les relais existants'}${r.chemin.some((c) => c.type === 'existant') ? `, en passant par ${r.chemin.filter((c) => c.type === 'existant').map((c) => esc(c.nom)).join(', ')}` : ''}.</div>
-         <p class="note">Liaison directe impossible : marge ${r.direct ? fmt(r.direct.marge, 1, ' dB') : '–'}${r.direct && r.direct.obstacle ? `, relief à ${fmt(r.direct.obstacle.distanceKm, 1, ' km')} (${r.direct.obstacle.hauteur} m au-dessus de la visée)` : ''}.</p>`}
+         <p class="note">Liaison directe impossible : marge ${r.direct ? fmt(r.direct.marge, 1, ' dB') : '–'}${r.direct && r.direct.obstacle ? `, relief à ${fmtDist(r.direct.obstacle.distanceKm, 1)} (${window.formatAltitude ? formatAltitude(r.direct.obstacle.hauteur) : r.direct.obstacle.hauteur + ' m'} au-dessus de la visée)` : ''}.</p>`}
     <div class="parametres compact">
       <label>Antenne au départ (m) <input id="relier-ha" type="number" min="0.5" max="60" step="0.5" value="${hA}"></label>
       <label>Antenne à l’arrivée (m) <input id="relier-hb" type="number" min="0.5" max="60" step="0.5" value="${hB}"></label>
@@ -5183,19 +5194,19 @@ async function couvrirPoint(latlng) {
     L.polyline([latlng, [p.lat, p.lon]], { color: hexMarge(p.marge), weight: 3, opacity: 0.9, dashArray: p.marge >= 0 ? null : '6 6', pane: 'traces' }).addTo(g);
     if (p.raccord) L.polyline([[p.lat, p.lon], [p.raccord.lat, p.raccord.lon]], { color: hexMarge(p.raccord.marge), weight: 1.5, opacity: 0.7, dashArray: '2 6', pane: 'traces' }).addTo(g);
     L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'sommet propose', html: `<span>${String.fromCharCode(65 + i)}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), pane: 'traces' })
-      .bindTooltip(`<b>${String.fromCharCode(65 + i)} · ${esc(nomSommet(p))}</b><br>${p.alt} m · ${fmt(p.distanceKm, 1, ' km')} · marge ${fmt(p.marge, 1, ' dB')}`, { className: 'info' })
+      .bindTooltip(`<b>${String.fromCharCode(65 + i)} · ${esc(nomSommet(p))}</b><br>${window.formatAltitude ? formatAltitude(p.alt) : p.alt + ' m'} · ${fmtDist(p.distanceKm, 1)} · marge ${fmt(p.marge, 1, ' dB')}`, { className: 'info' })
       .addTo(g);
   });
   carte.fitBounds(L.latLngBounds(pts), { padding: [90, 90], maxZoom: 12 });
   const c = r.cible;
   const carteProp = (p, i) => {
     const lettre = String.fromCharCode(65 + i);
-    const obst = p.obstacle ? `obstacle à ${fmt(p.obstacle.distanceKm, 1, ' km')} (${p.obstacle.hauteur} m au-dessus de la visée), diffraction ${fmt(p.diffraction, 1, ' dB')}` : 'visibilité directe';
+    const obst = p.obstacle ? `obstacle à ${fmtDist(p.obstacle.distanceKm, 1)} (${window.formatAltitude ? formatAltitude(p.obstacle.hauteur) : p.obstacle.hauteur + ' m'} au-dessus de la visée), diffraction ${fmt(p.diffraction, 1, ' dB')}` : 'visibilité directe';
     return `<div class="proposition" style="border-left-color:${couleurMarge(p.marge)}">
       <div class="entete-prop"><span class="lettre">${lettre}</span><b>${esc(nomSommet(p))}</b><span class="marge" style="color:${couleurMarge(p.marge)}">${p.marge >= 0 ? '+' : ''}${fmt(p.marge, 1, ' dB')}</span></div>
-      <div class="meta-longue">${p.alt} m${p.nom && p.commune ? ' · ' + esc(p.commune) : ''} · à ${fmt(p.distanceKm, 1, ' km')} · ${obst}</div>
+      <div class="meta-longue">${window.formatAltitude ? formatAltitude(p.alt) : p.alt + ' m'}${p.nom && p.commune ? ' · ' + esc(p.commune) : ''} · à ${fmtDist(p.distanceKm, 1)} · ${obst}</div>
       <div class="meta-longue">Accès : ${texteAcces(p.acces)}</div>
-      <div class="meta-longue">${p.raccord ? `Raccord au réseau : <b>${esc(p.raccord.nom)}</b> à ${fmt(p.raccord.distanceKm, 1, ' km')}, marge <span style="color:${couleurMarge(p.raccord.marge)}">${fmt(p.raccord.marge, 1, ' dB')}</span>` : '<span style="color:var(--critique)">Aucun relais existant joignable depuis ce site</span>'}${p.couverturePct != null ? ` · couvre seul ${fmt(p.couverturePct, 1, ' %')} du département` : ''}</div>
+      <div class="meta-longue">${p.raccord ? `Raccord au réseau : <b>${esc(p.raccord.nom)}</b> à ${fmtDist(p.raccord.distanceKm, 1)}, marge <span style="color:${couleurMarge(p.raccord.marge)}">${fmt(p.raccord.marge, 1, ' dB')}</span>` : '<span style="color:var(--critique)">Aucun relais existant joignable depuis ce site</span>'}${p.couverturePct != null ? ` · couvre seul ${fmt(p.couverturePct, 1, ' %')} du département` : ''}</div>
       ${blocCoords(p.lat, p.lon)}
       <div class="actions-prop"><button data-couv="${i}">Voir la couverture</button><button data-prof="${i}">⛰ Profil</button></div>
     </div>`;
@@ -5248,7 +5259,7 @@ async function couvrirPoints(cibles) {
     site.liaisons.forEach((l, k) => {
       if (!l) return;
       L.polyline([[site.lat, site.lon], [r.cibles[k].lat, r.cibles[k].lon]], { color: hexMarge(l.marge), weight: principal ? 3.5 : 1.5, opacity: principal ? 0.95 : 0.5, dashArray: l.marge >= 0 ? null : '6 6', pane: 'traces' })
-        .bindTooltip(`${lettre} → point ${k + 1} : ${fmt(l.distanceKm, 1, ' km')} · marge ${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')}`, { className: 'info', sticky: true }).addTo(g);
+        .bindTooltip(`${lettre} → point ${k + 1} : ${fmtDist(l.distanceKm, 1)} · marge ${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')}`, { className: 'info', sticky: true }).addTo(g);
     });
     if (principal && site.raccord) L.polyline([[site.lat, site.lon], [site.raccord.lat, site.raccord.lon]], { color: hexMarge(site.raccord.marge), weight: 1.5, opacity: 0.7, dashArray: '2 6', pane: 'traces' }).addTo(g);
     L.marker([site.lat, site.lon], { icon: principal ? L.divIcon({ className: 'relais-a-installer', html: `<div class="epingle"><b>${lettre}</b></div><i class="pulsation"></i>`, iconSize: [34, 44], iconAnchor: [17, 42] }) : L.divIcon({ className: 'sommet propose', html: `<span>${lettre}</span>`, iconSize: [24, 24], iconAnchor: [12, 12] }), pane: 'traces', zIndexOffset: principal ? 950 : 700 })
@@ -5259,16 +5270,16 @@ async function couvrirPoints(cibles) {
   else if (r.propositions[0]) tracer(r.propositions[0], 'A', true);
   carte.fitBounds(L.latLngBounds(pts), { padding: [90, 90], maxZoom: 12 });
 
-  const ligneLiaisons = (site) => site.liaisons.map((l, k) => `<span class="pastille-point" style="border-color:${l ? couleurMarge(l.marge) : 'var(--critique)'}">${k + 1} : ${l ? `${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')} · ${fmt(l.distanceKm, 1, ' km')}` : 'hors portée'}</span>`).join('');
+  const ligneLiaisons = (site) => site.liaisons.map((l, k) => `<span class="pastille-point" style="border-color:${l ? couleurMarge(l.marge) : 'var(--critique)'}">${k + 1} : ${l ? `${l.marge >= 0 ? '+' : ''}${fmt(l.marge, 1, ' dB')} · ${fmtDist(l.distanceKm, 1)}` : 'hors portée'}</span>`).join('');
   const carteSite = (p, lettre, titre) => `<div class="proposition" style="border-left-color:${couleurMarge(p.margeMin)}">
       <div class="entete-prop"><span class="lettre">${lettre}</span><b>${esc(nomSommet(p))}</b><span class="marge" style="color:${couleurMarge(p.margeMin)}">${titre || `${p.couverts}/${r.cibles.length} points`}</span></div>
-      <div class="meta-longue">${p.alt} m${p.commune ? ' · ' + esc(p.commune) : ''} · marge du point le plus difficile : <b style="color:${couleurMarge(p.margeMin)}">${p.margeMin >= 0 ? '+' : ''}${fmt(p.margeMin, 1, ' dB')}</b></div>
+      <div class="meta-longue">${window.formatAltitude ? formatAltitude(p.alt) : p.alt + ' m'}${p.commune ? ' · ' + esc(p.commune) : ''} · marge du point le plus difficile : <b style="color:${couleurMarge(p.margeMin)}">${p.margeMin >= 0 ? '+' : ''}${fmt(p.margeMin, 1, ' dB')}</b></div>
       <div class="points-couverts">${ligneLiaisons(p)}</div>
       <div class="meta-longue">Accès : ${texteAcces(p.acces)}</div>
-      <div class="meta-longue">${p.raccord ? `Raccord au réseau : <b>${esc(p.raccord.nom)}</b> à ${fmt(p.raccord.distanceKm, 1, ' km')}, marge <span style="color:${couleurMarge(p.raccord.marge)}">${fmt(p.raccord.marge, 1, ' dB')}</span>` : '<span style="color:var(--critique)">Aucun relais existant joignable depuis ce site</span>'}</div>
+      <div class="meta-longue">${p.raccord ? `Raccord au réseau : <b>${esc(p.raccord.nom)}</b> à ${fmtDist(p.raccord.distanceKm, 1)}, marge <span style="color:${couleurMarge(p.raccord.marge)}">${fmt(p.raccord.marge, 1, ' dB')}</span>` : '<span style="color:var(--critique)">Aucun relais existant joignable depuis ce site</span>'}</div>
       ${blocCoords(p.lat, p.lon, { alt: p.alt, couv: { nom: nomSommet(p), h: 6 } })}
     </div>`;
-  const listeCibles = r.cibles.map((c, i) => `<div class="ligne-cible"><span class="cible-multi petit"><span>${i + 1}</span></span><span class="mono">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</span>${c.alt != null ? ` · ${c.alt} m` : ''}${cibles.length > 2 ? `<button class="mini" data-retirer="${i}" title="Retirer ce point">✕</button>` : ''}</div>`).join('');
+  const listeCibles = r.cibles.map((c, i) => `<div class="ligne-cible"><span class="cible-multi petit"><span>${i + 1}</span></span><span class="mono">${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}</span>${c.alt != null ? ` · ${window.formatAltitude ? formatAltitude(c.alt) : c.alt + ' m'}` : ''}${cibles.length > 2 ? `<button class="mini" data-retirer="${i}" title="Retirer ce point">✕</button>` : ''}</div>`).join('');
   $('#fiche-contenu').innerHTML = `<h2>Couvrir ${r.cibles.length} points avec un seul site</h2>
     <div class="liste-cibles">${listeCibles}</div>
     <div class="actions-prop">${cibles.length < 5 ? '<button id="ajout-cible-multi">＋ Ajouter un point</button>' : ''}<button id="gpx-multi">Télécharger (GPX)</button></div>
@@ -5628,7 +5639,7 @@ function lignesRx(t) {
   if (!t.receptions.length) return '<span class="vide">–</span>';
   return t.receptions.map((r) => {
     const dist = distanceNoeuds(t.de, r.passerelle);
-    return `<div class="rx">${r.sauts === 0 ? '<b class="rx-direct">En direct</b>' : r.sauts != null ? `${r.sauts} saut${r.sauts > 1 ? 's' : ''}` : '?'}${dist != null ? ` · ${fmt(dist, 2)} km` : ''}${r.snr != null ? ` · <span style="color:${couleurSnr(r.snr)}">${fmt(r.snr, 2)}</span>` : ''}${r.rssi != null ? ` · ${r.rssi}` : ''}</div>`;
+    return `<div class="rx">${r.sauts === 0 ? '<b class="rx-direct">En direct</b>' : r.sauts != null ? `${r.sauts} saut${r.sauts > 1 ? 's' : ''}` : '?'}${dist != null ? ` · ${fmtDist(dist, 2)}` : ''}${r.snr != null ? ` · <span style="color:${couleurSnr(r.snr)}">${fmt(r.snr, 2)}</span>` : ''}${r.rssi != null ? ` · ${r.rssi}` : ''}</div>`;
   }).join('');
 }
 function jsonJoli(o) { return esc(JSON.stringify(o, null, 2)); }
@@ -5650,7 +5661,7 @@ async function ouvrirTrames(num, filtre) {
     <div class="filtres-trames">${FILTRES_TRAMES.map(([k, l]) => `<button data-ft="${k}" class="${k === e.filtre ? 'actif' : ''}">${l}</button>`).join('')}</div>
     <div class="filtres-trames ports"><button data-fp="" class="${!e.port ? 'actif' : ''}">Tous les types</button>${r.parPort.map((x) => `<button data-fp="${x.port}" class="${x.port === e.port ? 'actif' : ''}"><i style="background:${portInfo(x.port).couleur}"></i>${esc(portInfo(x.port).nom)} <small>${x.nb}</small></button>`).join('')}</div>
     <div class="table-defile"><table class="trames">
-      <thead><tr><th>ID</th><th>Expéditeur</th><th>Destinataire</th><th>Passerelle</th><th>Date</th><th>RX <small>sauts · km · SNR · RSSI</small></th><th>MQTT</th><th>Type</th></tr></thead>
+      <thead><tr><th>ID</th><th>Expéditeur</th><th>Destinataire</th><th>Passerelle</th><th>Date</th><th>RX <small>sauts · ${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'} · SNR · RSSI</small></th><th>MQTT</th><th>Type</th></tr></thead>
       <tbody>${r.trames.map((t) => `<tr>
         <td><a href="#" data-trame="${t.rowid}" class="mono">${t.idPaquet}</a></td>
         <td>${lienNoeud(t.de)}</td>
@@ -5698,9 +5709,9 @@ async function ouvrirTrame(rowid) {
     </div>
     ${t.texte ? `<div class="encadre-texte">💬 ${esc(t.texte)}</div>` : `<p>${esc(t.resume || '')}</p>`}
     <h4>Reçue par</h4>
-    <table class="voisins"><thead><tr><th>Passerelle</th><th>Heure</th><th class="num">Sauts</th><th>Dernier relais</th><th class="num">km</th><th class="num">SNR</th><th class="num">RSSI</th><th>Source</th><th></th></tr></thead><tbody>
+    <table class="voisins"><thead><tr><th>Passerelle</th><th>Heure</th><th class="num">Sauts</th><th>Dernier relais</th><th class="num">${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'}</th><th class="num">SNR</th><th class="num">RSSI</th><th>Source</th><th></th></tr></thead><tbody>
     ${t.receptions.map((r) => `<tr><td>${lienNoeud(r.passerelle)}</td><td>${heure(r.heure)}</td><td class="num">${r.sauts === 0 ? 'direct' : r.sauts ?? '?'}</td><td>${r.relais != null ? lienNoeud(r.relais) : '–'}</td>
-      <td class="num">${fmt(distanceNoeuds(t.de, r.passerelle), 1)}</td><td class="num" style="color:${couleurSnr(r.snr)}">${fmt(r.snr, 2)}</td><td class="num">${r.rssi ?? '–'}</td><td class="mono petit">${esc(r.sujet || '')}</td>
+      <td class="num">${fmt(window.distanceValeur ? distanceValeur(distanceNoeuds(t.de, r.passerelle), 1) : distanceNoeuds(t.de, r.passerelle), 1)}</td><td class="num" style="color:${couleurSnr(r.snr)}">${fmt(r.snr, 2)}</td><td class="num">${r.rssi ?? '–'}</td><td class="mono petit">${esc(r.sujet || '')}</td>
       <td><a href="#" data-signal="${t.de}:${r.passerelle}" title="Comparer les signaux">📈</a></td></tr>`).join('')}
     </tbody></table>
     ${t.contenu ? `<h4>Contenu décodé</h4><pre class="json">${jsonJoli(t.contenu)}</pre>` : ''}`;
@@ -5718,7 +5729,7 @@ async function ouvrirSignal(de, gw) {
   const sS = stat('snr'), sR = stat('rssi');
   z.innerHTML = `
     <h2>Comparer les signaux</h2>
-    <div class="ident">${esc(nomNoeud(de))} → entendu par ${esc(nomNoeud(gw))}${dist != null ? ` · ${fmt(dist, 1)} km` : ''}</div>
+    <div class="ident">${esc(nomNoeud(de))} → entendu par ${esc(nomNoeud(gw))}${dist != null ? ` · ${fmtDist(dist, 1)}` : ''}</div>
     <label class="choix-gw">Passerelle <select id="choix-gw">${autres.map((a) => `<option value="${a.passerelle}" ${a.passerelle === gw ? 'selected' : ''}>${esc(nomNoeud(a.passerelle))} (${a.nb})</option>`).join('')}</select></label>
     ${pts.length < 2 ? '<div class="vide">Pas assez de mesures pour un graphique.</div>' : graphiqueSignal(pts)}
     <div class="grille">
@@ -5778,8 +5789,8 @@ async function chargerEntenduPar(n) {
   if (!z) return;
   let l;
   try { l = await api(`/api/noeuds/${n.num}/entendu-par`); } catch { z.innerHTML = '<div class="vide">Indisponible.</div>'; return; }
-  z.innerHTML = l.length ? `<table class="voisins"><thead><tr><th>Passerelle</th><th class="num">km</th><th class="num">Dernier SNR</th><th class="num">Trames</th><th>Dernière</th><th></th></tr></thead><tbody>
-    ${l.map((g) => `<tr><td>${lienNoeud(g.passerelle)}</td><td class="num">${fmt(distanceNoeuds(n.num, g.passerelle), 1)}</td><td class="num" style="color:${couleurSnr(g.dernierSnr)}">${fmt(g.dernierSnr, 2)}</td><td class="num">${g.nb}</td><td class="nowrap">${ilYa(g.dernier)}</td>
+  z.innerHTML = l.length ? `<table class="voisins"><thead><tr><th>Passerelle</th><th class="num">${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'}</th><th class="num">Dernier SNR</th><th class="num">Trames</th><th>Dernière</th><th></th></tr></thead><tbody>
+    ${l.map((g) => `<tr><td>${lienNoeud(g.passerelle)}</td><td class="num">${fmt(window.distanceValeur ? distanceValeur(distanceNoeuds(n.num, g.passerelle), 1) : distanceNoeuds(n.num, g.passerelle), 1)}</td><td class="num" style="color:${couleurSnr(g.dernierSnr)}">${fmt(g.dernierSnr, 2)}</td><td class="num">${g.nb}</td><td class="nowrap">${ilYa(g.dernier)}</td>
       <td class="nowrap"><a href="#" data-trame="${g.derniereTrame}" title="Voir la trame">🔎</a> <a href="#" data-signal="${n.num}:${g.passerelle}" title="Comparer les signaux">📈</a></td></tr>`).join('')}</tbody></table>`
     : '<div class="vide">Aucune passerelle ne l’a entendu sur la période.</div>';
   brancherLiensTrames(z);
@@ -7737,7 +7748,7 @@ const precisionTexte = (bits) => {
   if (!bits) return 'pas de position';
   if (bits >= 32) return 'exacte';
   const m = 23300 / 2 ** (bits - 10);
-  return m >= 1000 ? `≈ ${(m / 1000).toFixed(1).replace('.', ',')} km` : `≈ ${Math.round(m)} m`;
+  return `≈ ${window.formatDistance ? formatDistance(m) : (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(m) + ' m')}`;
 };
 async function ouvrirQr(n, choix = {}) {
   const dlg = $('#dlg-qr'), z = $('#qr-contenu');

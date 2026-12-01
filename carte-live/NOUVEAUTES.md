@@ -2,6 +2,14 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.27.0
+
+### 📏 Units setting: metric or imperial
+- A reader pointed out that this world edition still showed every distance and temperature in metric (km, °C), even in English, with no way to switch — and the Leaflet scale bar was hard-coded to metric too.
+- **New Units setting** (Display, next to the Language picker, on the home screen and in Settings): metric (km, °C) or imperial (mi, °F). Defaults to imperial only for a browser set exactly to `en-US` (American English); everyone else, including other English-speaking countries, defaults to metric. Your choice is remembered in this browser and applies everywhere: node and link distances, elevation profiles, terrain coverage, temperature readings and charts, the map's scale bar, ADRASEC direction-finding, and rescue-team tools.
+- Data is always kept and exchanged in metres and Celsius (database, API, radio protocol, sister maps); only the display layer converts, on request.
+- Known limits: a few fixed technical figures stay in metric regardless of this setting — DFCI and MGRS grid squares (fixed metric grid systems), some admin dropdown presets (GPS precision levels, search-radius choices, antenna-height inputs — configuration values, not plain read-outs), area figures in km² (not covered by this setting), and text sent over the air as part of the Meshtastic/MeshCore protocol or to sister maps (e.g. an alert sector published as a waypoint) — converting that would break interoperability. The sensor alert-threshold edit fields for MeshCore telemetry also stay in the sensor's native unit.
+
 ## 1.26.0
 
 ### 🛤️ Radio routes: follow a declared relay chain over time

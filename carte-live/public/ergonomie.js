@@ -293,12 +293,13 @@ function rendreAccueil() {
   z.innerHTML = `<h2 class="titre-accueil">Que voulez-vous faire ?</h2>
     <div class="tuiles-accueil">${tuiles.map((x, i) => `<button type="button" class="tuile-accueil" data-i="${i}"><span class="ic" aria-hidden="true">${x.ic}</span><b>${esc(x.nom)}</b><small>${esc(x.aide)}</small></button>`).join('')}</div>
     ${favoris.length ? `<div class="raccourcis"><span class="note">⭐ Mes raccourcis</span>${favoris.map((e) => `<button type="button" class="mini" data-fav="${esc(e.t)}">${esc(e.t)}</button>`).join('')}</div>` : ''}
-    <div class="pied-accueil"><button type="button" class="mini" id="acc-chercher">🔎 Chercher une fonction</button><label class="note">Affichage <select id="acc-niveau" aria-label="Niveau d’affichage">${Object.entries(NIVEAUX).map(([k, v]) => `<option value="${k}" ${k === ergo.niveau ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="note" translate="no">🌐 Langue · Language <select id="acc-langue" aria-label="Langue · Language">${window.optionsLangues ? window.optionsLangues() : ''}</select></label></div>`;
+    <div class="pied-accueil"><button type="button" class="mini" id="acc-chercher">🔎 Chercher une fonction</button><label class="note">Affichage <select id="acc-niveau" aria-label="Niveau d’affichage">${Object.entries(NIVEAUX).map(([k, v]) => `<option value="${k}" ${k === ergo.niveau ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label class="note" translate="no">🌐 Langue · Language <select id="acc-langue" aria-label="Langue · Language">${window.optionsLangues ? window.optionsLangues() : ''}</select></label>${window.optionsUnites ? `<label class="note">📏 ${esc(tr('Unités'))} <select id="acc-unites" aria-label="${esc(tr('Unités'))}">${optionsUnites()}</select></label>` : ''}</div>`;
   z.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => tuiles[Number(b.dataset.i)].go()));
   z.querySelectorAll('[data-fav]').forEach((b) => (b.onclick = () => { const e = index.find((x) => x.t === b.dataset.fav); if (e) e.go(); }));
   $('#acc-chercher').onclick = () => ouvrirRechercheReglages();
   $('#acc-niveau').onchange = (e) => appliquerNiveau(e.target.value, true);
   $('#acc-langue').onchange = (e) => choisirLangue(e.target.value);
+  if ($('#acc-unites')) $('#acc-unites').onchange = (e) => choisirUnites(e.target.value);
 }
 // Le tableau de bord d'origine devient repliable sous l'accueil (ouvert par défaut hors niveau simple)
 function installerPliTableau() {
@@ -359,6 +360,7 @@ function rendreHubReglages() {
       <label class="case"><input type="checkbox" id="hub-grand" ${document.body.classList.contains('grand-texte') ? 'checked' : ''}> Grand texte</label>
       <label class="case"><input type="checkbox" id="hub-clair" ${document.body.classList.contains('theme-clair') ? 'checked' : ''}> Thème clair (plein soleil)</label>
       <label translate="no">🌐 Langue · Language <select id="hub-langue" aria-label="Langue · Language">${window.optionsLangues ? window.optionsLangues() : ''}</select></label>
+      ${window.optionsUnites ? `<label>📏 ${esc(tr('Unités'))} <select id="hub-unites">${optionsUnites()}</select></label><small class="note">${esc(tr('Système métrique (km, °C) ou impérial (mi, °F)'))}</small>` : ''}
       <div class="actions-prop"><button type="button" class="mini" id="hub-visite">🧭 Revoir la visite guidée</button><button type="button" class="mini" id="hub-aide">❓ Aide</button></div>
     </div>
     ${bloc('Compte', compte)}${bloc('Modules et réseaux', modules)}${etat.admin && etat.config.meshcore && !lesDeux ? `<p class="note">${vue === 'meshtastic' ? 'Réglages MeshCore et passerelle : choisissez « MeshCore » ou « Les deux » en haut du panneau.' : 'Réglages Meshtastic (équipes) et passerelle : choisissez « Meshtastic » ou « Les deux » en haut du panneau.'}</p>` : ''}${bloc('La carte (administrateur)', carteL)}
@@ -369,6 +371,7 @@ function rendreHubReglages() {
   $('#hub-grand').onchange = (e) => { document.body.classList.toggle('grand-texte', e.target.checked); ecrireLs('carte_live_grand_texte', e.target.checked); };
   $('#hub-clair').onchange = (e) => appliquerTheme(e.target.checked);
   $('#hub-langue').onchange = (e) => choisirLangue(e.target.value);
+  if ($('#hub-unites')) $('#hub-unites').onchange = (e) => choisirUnites(e.target.value);
   $('#hub-visite').onclick = () => visiteGuidee(true);
   $('#hub-aide').onclick = () => ouvrirAide('Home');
 }

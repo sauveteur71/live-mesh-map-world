@@ -214,7 +214,7 @@ function infoPlan(info) {
   document.getElementById('choix-acces').onchange = (ev) => { couv.acces = ev.target.value; couv.mode = null; basculerCouverture('sites'); };
 }
 // Calcul fait sur le relief grossier mondial : mention, puis nouveau calcul automatique 30 s plus tard
-const noteApprox = (r) => (r && r.approximatif && r.reliefApprox ? `<br><b class="note-approx">⏳ Relief approximatif (≈ ${Math.round(r.reliefApprox.resolutionKm)} km) : le relief précis se charge (${r.reliefApprox.progression || 0} %), le résultat sera recalculé tout seul.</b>` : '');
+const noteApprox = (r) => (r && r.approximatif && r.reliefApprox ? `<br><b class="note-approx">⏳ Relief approximatif (≈ ${window.formatDistance ? formatDistance(r.reliefApprox.resolutionKm * 1000, { decimalesKm: 0 }) : Math.round(r.reliefApprox.resolutionKm) + ' km'}) : le relief précis se charge (${r.reliefApprox.progression || 0} %), le résultat sera recalculé tout seul.</b>` : '');
 async function couverturePoint(ll) {
   const info = document.getElementById('info-couv'), g = couv.couche;
   couv.dernierPoint = ll;
@@ -230,7 +230,7 @@ async function couverturePoint(ll) {
   if (r.erreur) { info.innerHTML = ligne('Couverture indisponible : ' + esc(r.erreur).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`)); brancher(); return; }
   const e = r.emprise;
   L.imageOverlay(r.image, [[e.sud, e.ouest], [e.nord, e.est]], { opacity: 0.65, pane: 'couverture', className: 'pixelise' }).addTo(g);
-  info.innerHTML = ligne(`${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}${r.sol != null ? ' · sol à ' + r.sol + ' m' : ''}<br>Zone couverte : <b>${Math.round(r.surfaceKm2).toLocaleString('fr-FR')} km²</b>${r.pctZone != null ? `, soit <b>${pc(r.pctZone)} %</b> ${libZone()}` : ''}${noteApprox(r)}<br><small>Turquoise : bonne liaison · jaune : liaison juste · orange pâle : à la limite. Cliquez ailleurs pour un autre point.</small>`);
+  info.innerHTML = ligne(`${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}${r.sol != null ? ' · sol à ' + (window.formatAltitude ? formatAltitude(r.sol) : r.sol + ' m') : ''}<br>Zone couverte : <b>${Math.round(r.surfaceKm2).toLocaleString('fr-FR')} km²</b>${r.pctZone != null ? `, soit <b>${pc(r.pctZone)} %</b> ${libZone()}` : ''}${noteApprox(r)}<br><small>Turquoise : bonne liaison · jaune : liaison juste · orange pâle : à la limite. Cliquez ailleurs pour un autre point.</small>`);
   brancher();
   if (r.approximatif) setTimeout(() => { if (couv.mode === 'point' && couv.dernierPoint === ll) couverturePoint(ll); }, 30000);
 }
@@ -245,9 +245,9 @@ async function couvertureSite(x, g, info) {
   if (couv.imagePlan) couv.imagePlan.remove();
   const e = r.emprise;
   couv.siteChoisi = L.imageOverlay(r.image, [[e.sud, e.ouest], [e.nord, e.est]], { opacity: 0.65, pane: 'couverture', className: 'pixelise' }).addTo(g);
-  info.innerHTML = `<b>${x.rang} · ${esc(x.nom || x.commune || 'Point haut')}</b>${x.commune && x.nom ? ' · ' + esc(x.commune) : ''} · ${x.alt} m<br>
+  info.innerHTML = `<b>${x.rang} · ${esc(x.nom || x.commune || 'Point haut')}</b>${x.commune && x.nom ? ' · ' + esc(x.commune) : ''} · ${window.formatAltitude ? formatAltitude(x.alt) : x.alt + ' m'}<br>
     Couverture de ce site seul : <b>${Math.round(r.surfaceKm2).toLocaleString('fr-FR')} km²</b>${r.pctZone != null ? `, soit <b>${pc(r.pctZone)} %</b> ${libZone()}` : ''} · il apporte <b>+${x.gainKm2} km²</b> au réseau actuel
-    <br><small>Antenne à ${hs} m du sol, rayon de calcul ${r.rayonKm} km. Turquoise : bonne liaison · jaune : liaison juste · orange pâle : à la limite.</small>
+    <br><small>Antenne à ${hs} m du sol, rayon de calcul ${window.formatDistance ? formatDistance(r.rayonKm * 1000, { decimalesKm: 0 }) : r.rayonKm + ' km'}. Turquoise : bonne liaison · jaune : liaison juste · orange pâle : à la limite.</small>
     <div style="margin-top:6px"><button class="bascule" id="retour-plan">↩ Revenir au plan</button></div>`;
   document.getElementById('retour-plan').onclick = () => {
     if (couv.siteChoisi) { couv.siteChoisi.remove(); couv.siteChoisi = null; }

@@ -233,7 +233,7 @@
   L.control.layers(fonds, surcouches, { position: 'topright' }).addTo(carte);
   carte.on('baselayerchange', (e) => { memo('fond', e.name); document.body.classList.toggle('fond-sombre', /sombre/i.test(e.name)); });
   carte.on('overlayadd overlayremove', (e) => { if (!surcouches[e.name]) return; surcouchesChoisies = surcouchesChoisies.filter((n) => n !== e.name); if (e.type === 'overlayadd') surcouchesChoisies.push(e.name); memo('surcouches', JSON.stringify(surcouchesChoisies)); });
-  L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(carte);
+  L.control.scale({ imperial: window.UNITES === 'imperial', position: 'bottomleft' }).addTo(carte);
   const coucheReperes = L.layerGroup().addTo(carte), coucheTrajets = L.layerGroup().addTo(carte);
   const couchesEquipes = L.layerGroup().addTo(carte), couchesInter = L.layerGroup().addTo(carte), couchePointage = L.layerGroup().addTo(carte);
 

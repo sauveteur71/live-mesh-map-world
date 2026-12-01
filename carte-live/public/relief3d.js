@@ -221,7 +221,7 @@
     const coul = pr.bilan.marge >= 10 ? COUL.libre : pr.bilan.marge >= 0 ? COUL.partiel : COUL.bloque;
     const bandeau = document.createElement('div');
     bandeau.id = 'profil-info';
-    bandeau.innerHTML = `<b>${esc(tr(pr.verdict))}</b><br><span translate="no">${pr.distanceKm.toLocaleString('fr-FR')} km · ${esc(pr.preset)}</span> · ${esc(tr('marge'))} <b style="color:${coul}" translate="no">${pr.bilan.marge.toLocaleString('fr-FR')} dB</b> · ${esc(tr('SNR estimé'))} <span translate="no">${pr.bilan.snrEstime.toLocaleString('fr-FR')} dB</span>`;
+    bandeau.innerHTML = `<b>${esc(tr(pr.verdict))}</b><br><span translate="no">${window.formatDistance ? formatDistance(pr.distanceKm * 1000, { decimalesKm: 2 }) : pr.distanceKm.toLocaleString('fr-FR') + ' km'} · ${esc(pr.preset)}</span> · ${esc(tr('marge'))} <b style="color:${coul}" translate="no">${pr.bilan.marge.toLocaleString('fr-FR')} dB</b> · ${esc(tr('SNR estimé'))} <span translate="no">${pr.bilan.snrEstime.toLocaleString('fr-FR')} dB</span>`;
     $('#carte3d').appendChild(bandeau);
     $('#legende').innerHTML = `<div><b class="ligne" style="background:${COUL.libre}"></b> ${esc(tr('Visée dégagée'))}</div>`
       + `<div><b class="ligne" style="background:${COUL.partiel}"></b> ${esc(tr('Zone de Fresnel gênée'))}</div>`

@@ -16,6 +16,9 @@ const MC_TYPES = {
   controle: { nom: 'Contrôle', hex: '#64748b', type: 'CONTROL' },
   autre: { nom: 'Autre', hex: '#c9a7eb', type: null },
 };
+// Mesure Cayenne LPP (télémétrie companion/nœud) → texte avec son unité native, sauf la température qui suit
+// le réglage Unités (°C/°F) comme le reste de l'affichage ; aucune autre grandeur LPP n'a d'équivalent impérial.
+const mcValMesure = (v, unite, d = unite === 'V' ? 2 : 1) => (typeof v !== 'number' ? esc(JSON.stringify(v)) + ' ' + esc(unite || '') : unite === '°C' && window.formatTemperature ? formatTemperature(v) : fmt(v, d) + ' ' + esc(unite || ''));
 const MC_CLE_TYPE = Object.fromEntries(Object.entries(MC_TYPES).filter(([, v]) => v.type).map(([k, v]) => [v.type, k]));
 const mcType = (t) => MC_TYPES[MC_CLE_TYPE[t] || t] || MC_TYPES.autre;
 const MC_ROLES = {
@@ -198,7 +201,7 @@ function mcDessinerLiens() {
     ligne.bindTooltip(`<b>${esc(l.na.nom || l.na.id)} ↔ ${esc(l.nbN.nom || l.nbN.id)}</b> <small>MeshCore</small><br>` +
       `${{ rf: 'Liaison radio mesurée (dernier saut vers un observateur)', chemin: 'Liaison déduite du chemin d’un paquet', trace: 'Mesure directe (trace ou découverte, SNR mesuré)', voisinage: 'Voisin déclaré par le répéteur (SNR mesuré par lui)' }[l.source]}` +
       `${l.snr != null ? '<br>SNR ' + fmt(l.snr, 1, ' dB') : ''}${l.rssi != null ? ' · RSSI ' + fmt(l.rssi, 0, ' dBm') : ''}` +
-      `<br>${l.nb} observation${l.nb > 1 ? 's' : ''}${d != null ? ' · ' + fmt(d, 1, ' km') : ''} · ${ilYa(l.dernierVu)}` +
+      `<br>${l.nb} observation${l.nb > 1 ? 's' : ''}${d != null ? ' · ' + fmtDist(d, 1) : ''} · ${ilYa(l.dernierVu)}` +
       (l.suspect
         ? '<br><b style="color:' + COULEUR_SUSPECT + '">⚠ Liaison invraisemblable</b><br>Distance bien supérieure à la portée plausible du réglage MeshCore : probable pont MQTT distant qui réémet localement en LoRa un paquet reçu depuis un réseau lointain.'
         : ''), { className: 'info', sticky: true });
@@ -745,7 +748,7 @@ async function mcFicheCollisions() {
   try { r = await api(`/api/mc/audit/collisions?zone=${(typeof paramZone === 'function' && paramZone()) || '1'}`); } catch (e) { z.innerHTML = `<h2>🔀 Collisions d’identifiants</h2><div class="vide">${esc(e.message)}</div>`; return; }
   const c = r.chemins;
   const groupe = (g, octets) => `<div class="proposition audit-rep ${!g.doublon && g.distanceMinKm != null && g.distanceMinKm < 60 ? 'attention' : ''}">
-      <div class="titre-rep"><span class="mono">${esc(g.prefixe)}</span> <small>${g.doublon ? 'même lieu : sans doute <b>un seul répéteur</b> enregistré deux fois sous une clé abîmée (annonce mal reçue), pas une vraie collision' : `${g.noeuds.length} répéteurs${g.distanceMinKm != null ? ` · ${fmt(g.distanceMinKm, 1, ' km')} entre les plus proches` : ''}`}</small></div>
+      <div class="titre-rep"><span class="mono">${esc(g.prefixe)}</span> <small>${g.doublon ? 'même lieu : sans doute <b>un seul répéteur</b> enregistré deux fois sous une clé abîmée (annonce mal reçue), pas une vraie collision' : `${g.noeuds.length} répéteurs${g.distanceMinKm != null ? ` · ${fmtDist(g.distanceMinKm, 1)} entre les plus proches` : ''}`}</small></div>
       ${g.noeuds.map((n) => `<div class="audit-ligne"><a href="#" data-mc-fiche-audit="${n.cle}">${esc(n.nom)}</a> <small class="mono">${esc(n.cle.slice(0, octets * 2 + 4))}…</small> <small>${ilYa(n.dernierVu)}</small></div>`).join('')}</div>`;
   z.innerHTML = `<h2>🔀 Collisions d’identifiants</h2>
     <p class="note">Dans un chemin, chaque relais n’est noté que par le début de sa clé : 1 octet (réglage d’usine), 2 ou 3 octets avec <span class="mono">set path.hash.mode 1</span> ou <span class="mono">2</span>. Deux répéteurs proches qui commencent pareil rendent le chemin ambigu : la carte ne sait plus par lequel le message est passé.</p>
@@ -1074,7 +1077,7 @@ async function mcRendreAdminFiche(n, z) {
       ${inf.regionMaison && !/unknown|err|\?/i.test(inf.regionMaison) ? `<p class="note">Région d’attache : <b>${esc(inf.regionMaison)}</b>${inf.regionDefaut && !/unknown|err|\?/i.test(inf.regionDefaut) ? ` · envois limités à : <b>${esc(inf.regionDefaut)}</b>` : ''}</p>` : ''}
       ${lu.regions ? `<h4>Régions <small>${ilYa(lu.regions.heure)}</small></h4><p class="note">attache : <b>${esc(lu.regions.home || '?')}</b> · envois limités à : <b>${esc(lu.regions.defaut || '?')}</b></p><pre class="cli-mc">${esc(lu.regions.arbre || '(aucune)')}</pre>` : ''}
       ${lu.trace ? `<h4>Dernière trace <small>${ilYa(lu.trace.heure)}</small></h4><div class="trace-mc">${lu.trace.sauts.map((x, i) => `${i === 0 ? `<span>${esc(x.de.nom || '?')}</span>` : ''}<span class="saut-mc" style="color:${couleurSnr(x.snr)}">─ ${fmt(x.snr, 1)} dB →</span><span>${esc(x.vers.nom || x.vers.prefixe || '?')}</span>`).join('')}</div>` : ''}
-      ${lu.telemetrie ? `<h4>Télémétrie <small>${ilYa(lu.telemetrie.heure)}</small></h4><div class="grille">${lu.telemetrie.mesures.map((m) => `<div class="mesure"><span>${esc(MC_LPP[m.type] || m.type)}${m.canal > 1 ? ' · ' + m.canal : ''}</span><b>${typeof m.valeur === 'number' ? fmt(m.valeur, m.unite === 'V' ? 2 : 1) : esc(JSON.stringify(m.valeur))} ${esc(m.unite)}</b></div>`).join('') || '<div class="vide">Aucune mesure.</div>'}</div>` : ''}
+      ${lu.telemetrie ? `<h4>Télémétrie <small>${ilYa(lu.telemetrie.heure)}</small></h4><div class="grille">${lu.telemetrie.mesures.map((m) => `<div class="mesure"><span>${esc(MC_LPP[m.type] || m.type)}${m.canal > 1 ? ' · ' + m.canal : ''}</span><b>${mcValMesure(m.valeur, m.unite)}</b></div>`).join('') || '<div class="vide">Aucune mesure.</div>'}</div>` : ''}
       ${st ? `<div class="grille">
         <div class="mesure"><span>Batterie</span><b>${fmt(st.batterieMv / 1000, 2, ' V')}</b></div>
         <div class="mesure"><span>Bruit de fond</span><b>${st.bruitDbm} dBm</b></div>
@@ -1086,8 +1089,8 @@ async function mcRendreAdminFiche(n, z) {
       <h4>Réglages</h4>
       <div class="grille-edit reglages-mc">${(info ? info.params : []).map((p) => `<label>${esc(p.nom)}${p.redemarrage ? ' <small>(redémarrage)</small>' : ''} ${champ(p)}</label>`).join('')}</div>
       <div class="actions-prop"><button type="button" data-a="appliquer" class="principal">Appliquer les changements</button></div>
-      ${lu.voisins ? `<h4>Voisins déclarés (${lu.voisins.length})</h4><table class="voisins petit"><thead><tr><th>Nœud</th><th class="num">SNR</th><th class="num">km</th><th>Entendu</th></tr></thead><tbody>
-        ${lu.voisins.map((x) => `<tr ${x.cle ? `data-mc="${x.cle}"` : ''}><td>${esc(x.nom || x.prefixe)}</td><td class="num" style="color:${couleurSnr(x.snr)}">${fmt(x.snr, 1)}</td><td class="num">${x.distanceKm != null ? fmt(x.distanceKm, 1) : '–'}</td><td>${x.vu ? ilYa(x.vu) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${lu.voisins ? `<h4>Voisins déclarés (${lu.voisins.length})</h4><table class="voisins petit"><thead><tr><th>Nœud</th><th class="num">SNR</th><th class="num">${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'}</th><th>Entendu</th></tr></thead><tbody>
+        ${lu.voisins.map((x) => `<tr ${x.cle ? `data-mc="${x.cle}"` : ''}><td>${esc(x.nom || x.prefixe)}</td><td class="num" style="color:${couleurSnr(x.snr)}">${fmt(x.snr, 1)}</td><td class="num">${x.distanceKm != null ? fmt(window.distanceValeur ? distanceValeur(x.distanceKm, 1) : x.distanceKm, 1) : '–'}</td><td>${x.vu ? ilYa(x.vu) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}
       <h4>Console</h4>
       <div class="envoi-ligne"><input name="cli" placeholder="commande CLI, ex. get radio, neighbors, clock" autocomplete="off"><button type="button" data-a="cli">Envoyer</button></div>
       <p class="erreur" id="mc-adm-retour"></p>
@@ -1143,8 +1146,8 @@ function mcHtmlOutils() {
     </div>
     ${o.erreur ? `<p class="erreur">${esc(o.erreur)}</p>` : ''}
     ${d && d.liste ? `<div class="note">Découverte ${ilYa(d.heure)} : ${d.liste.length} nœud(s) entendu(s) en direct${d.liste.length ? '' : ' (aucun répéteur à portée directe, ou répéteurs masqués / firmware ancien)'}</div>
-      ${d.liste.length ? `<table class="voisins petit"><thead><tr><th>Nœud</th><th class="num" title="SNR auquel le nœud entend le companion">Il m’entend</th><th class="num" title="SNR auquel le companion entend le nœud">Je l’entends</th><th class="num">km</th></tr></thead><tbody>
-        ${d.liste.map((x) => `<tr ${x.nom ? `data-mc="${x.cle}"` : ''}><td>${esc(x.nom || x.cle.slice(0, 8) + '…')}<small> ${esc({ repeteur: 'répéteur', salon: 'room server', capteur: 'capteur' }[x.role] || '')}</small>${x.proprietaire && x.proprietaire.infos ? `<small class="proprietaire-mc" title="Infos propriétaire déclarées par le répéteur">👤 ${esc(x.proprietaire.infos)}</small>` : ''}</td><td class="num" style="color:${couleurSnr(x.snrAller)}">${fmt(x.snrAller, 1, ' dB')}</td><td class="num" style="color:${couleurSnr(x.snrRetour)}">${fmt(x.snrRetour, 1, ' dB')}</td><td class="num">${x.distanceKm != null ? fmt(x.distanceKm, 1) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}` : ''}
+      ${d.liste.length ? `<table class="voisins petit"><thead><tr><th>Nœud</th><th class="num" title="SNR auquel le nœud entend le companion">Il m’entend</th><th class="num" title="SNR auquel le companion entend le nœud">Je l’entends</th><th class="num">${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'}</th></tr></thead><tbody>
+        ${d.liste.map((x) => `<tr ${x.nom ? `data-mc="${x.cle}"` : ''}><td>${esc(x.nom || x.cle.slice(0, 8) + '…')}<small> ${esc({ repeteur: 'répéteur', salon: 'room server', capteur: 'capteur' }[x.role] || '')}</small>${x.proprietaire && x.proprietaire.infos ? `<small class="proprietaire-mc" title="Infos propriétaire déclarées par le répéteur">👤 ${esc(x.proprietaire.infos)}</small>` : ''}</td><td class="num" style="color:${couleurSnr(x.snrAller)}">${fmt(x.snrAller, 1, ' dB')}</td><td class="num" style="color:${couleurSnr(x.snrRetour)}">${fmt(x.snrRetour, 1, ' dB')}</td><td class="num">${x.distanceKm != null ? fmt(window.distanceValeur ? distanceValeur(x.distanceKm, 1) : x.distanceKm, 1) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}` : ''}
     ${st ? `<div class="grille">
         <div class="mesure"><span>Bruit de fond</span><b style="color:${st.bruitDbm > -100 ? 'var(--attention)' : 'inherit'}">${val(st.bruitDbm, 0, ' dBm')}</b></div>
         <div class="mesure"><span>Dernier SNR · RSSI</span><b>${val(st.dernierSnr, 1)} · ${val(st.dernierRssi, 0)}</b></div>
@@ -1155,7 +1158,7 @@ function mcHtmlOutils() {
       </div>
       ${st.historique && st.historique.length > 2 ? mcCourbeBruit(st.historique) : '<p class="note">La courbe du bruit se remplit toute seule (un relevé toutes les 15 min).</p>'}
       <p class="note">Bruit de fond : vers −115 à −120 dBm sur un site calme ; au-dessus de −100 dBm, une source proche (antenne relais, alimentation, électronique) gêne la réception.</p>` : ''}
-    ${o.telemetrie ? `<div class="grille">${o.telemetrie.map((m) => `<div class="mesure"><span>${esc(MC_LPP[m.type] || m.type)}${m.canal > 1 ? ' · ' + m.canal : ''}</span><b>${typeof m.valeur === 'number' ? fmt(m.valeur, m.unite === 'V' ? 2 : 1) : esc(JSON.stringify(m.valeur))} ${esc(m.unite)}</b></div>`).join('') || '<div class="vide">Aucune mesure.</div>'}</div>` : ''}
+    ${o.telemetrie ? `<div class="grille">${o.telemetrie.map((m) => `<div class="mesure"><span>${esc(MC_LPP[m.type] || m.type)}${m.canal > 1 ? ' · ' + m.canal : ''}</span><b>${mcValMesure(m.valeur, m.unite)}</b></div>`).join('') || '<div class="vide">Aucune mesure.</div>'}</div>` : ''}
     <details class="outils-mc"${o.ouvert ? ' open' : ''}><summary>Région et réglages du companion</summary>
       <form id="mc-f-zone" class="envoi-ligne" title="Les messages envoyés en inondation par le companion ne seront relayés que par les répéteurs qui acceptent cette région (firmware 1.10+)">
         <input name="zone" placeholder="${o.zone === undefined ? 'région (ex. haute-loire), vide = aucune' : o.zone ? esc(o.zone) : 'aucune région'}" autocomplete="off"><button>Définir la région</button><button type="button" data-mc-outil="zone-lire">Lire</button>
@@ -1653,6 +1656,9 @@ async function mcRendreCapteurs(n, z, jours = 7) {
   let r;
   try { r = await api(`/api/mc/capteurs/${n.cle}?jours=${jours}`); } catch (e) { z.innerHTML = `<div class="vide">${esc(e.message)}</div>`; return; }
   const dec = (u) => (u === 'V' ? 2 : u === '°C' || u === '%' || u === 'hPa' ? 1 : 2);
+  // Valeur de capteur MeshCore (Cayenne LPP) → texte avec son unité native, sauf la température qui suit le
+  // réglage Unités (°C/°F) comme le reste de l'affichage : aucune autre grandeur LPP n'a d'équivalent impérial.
+  const valCapteur = (v, unite, d) => (unite === '°C' && window.formatTemperature ? formatTemperature(v) : fmt(v, d, ' ' + unite));
   const lib = (m) => ({ 15: '15 min', 30: '30 min', 60: '1 h', 180: '3 h', 360: '6 h', 720: '12 h', 1440: '24 h' }[m] || 'jamais');
   z.innerHTML = `
     <div class="actions-prop">${[1, 7, 30, 90].map((j) => `<button class="mini ${j === jours ? 'actif' : ''}" data-cj="${j}">${j} j</button>`).join('')}${r.series.length ? `<a class="mini bouton-lien" href="/api/mc/capteurs/${n.cle}/csv?jours=${jours}" download>⬇ CSV (${jours} j)</a>` : ''}</div>
@@ -1662,21 +1668,26 @@ async function mcRendreCapteurs(n, z, jours = 7) {
       <p class="note">Si le nœud ne répond pas, la carte réessaie deux fois, à un quart d’heure d’intervalle, puis attend l’intervalle suivant.</p>` : ''}
     ${r.dernier ? `<p class="note">Dernier relevé ${ilYa(r.dernier)}.</p>` : ''}
     ${r.series.length ? r.series.filter((sr) => !(r.masquees || []).includes(sr.mesure)).map((sr) => {
-      const pts = sr.points.map(([h, v]) => ({ heure: h, v }));
+      // Température : le tracé lui-même (pas que le texte) passe en °F pour un visiteur en unités impériales,
+      // comme la courbe de température d'un nœud Meshtastic (voir app.js) — toujours °C en base, jamais stocké converti.
+      const impTemp = sr.unite === '°C' && window.UNITES === 'imperial';
+      const uniteAff = impTemp ? '°F' : sr.unite;
+      const versF = (v) => (v == null ? v : v * 9 / 5 + 32);
+      const pts = sr.points.map(([h, v]) => ({ heure: h, v: impTemp ? versF(v) : v }));
       const der = sr.points[sr.points.length - 1];
       const se = (r.seuils || {})[sr.mesure] || {};
       const hors = (se.min != null && der[1] < se.min) || (se.max != null && der[1] > se.max);
-      const txtSeuil = se.min != null || se.max != null ? `alerte ${se.min != null ? 'sous ' + fmt(se.min, dec(sr.unite), ' ' + sr.unite) : ''}${se.min != null && se.max != null ? ' ou ' : ''}${se.max != null ? 'au-dessus de ' + fmt(se.max, dec(sr.unite), ' ' + sr.unite) : ''}` : '';
-      return `<div class="serie-capteur${hors ? ' hors-seuil' : ''}"><div class="titre-serie"><b>${esc(libelleCapteur(r, sr.mesure))}</b> <span class="valeur">${fmt(der[1], dec(sr.unite), ' ' + sr.unite)}</span>${hors ? ' <span class="alerte-seuil">⚠ hors seuil</span>' : ''}
+      const txtSeuil = se.min != null || se.max != null ? `alerte ${se.min != null ? 'sous ' + fmt(impTemp ? versF(se.min) : se.min, dec(sr.unite), ' ' + uniteAff) : ''}${se.min != null && se.max != null ? ' ou ' : ''}${se.max != null ? 'au-dessus de ' + fmt(impTemp ? versF(se.max) : se.max, dec(sr.unite), ' ' + uniteAff) : ''}` : '';
+      return `<div class="serie-capteur${hors ? ' hors-seuil' : ''}"><div class="titre-serie"><b>${esc(libelleCapteur(r, sr.mesure))}</b> <span class="valeur">${valCapteur(der[1], sr.unite, dec(sr.unite))}</span>${hors ? ' <span class="alerte-seuil">⚠ hors seuil</span>' : ''}
         ${r.peutRegler ? `<button class="mini" data-cap-lib="${esc(sr.mesure)}" title="Renommer cette mesure">✏️</button><button class="mini" data-cap-effacer="${esc(sr.mesure)}" title="Effacer cette mesure : tout son historique, son nom et son alerte">🗑</button><button class="mini" data-cap-masquer="${esc(sr.mesure)}" title="Masquer cette mesure (non pertinente) : elle reste enregistrée et dans l’export CSV">🙈 Masquer</button>` : ''}<small>${esc(sr.mesure.replace(':', ' · canal '))} · ${sr.points.length} relevé${sr.points.length > 1 ? 's' : ''}${txtSeuil ? ' · ' + txtSeuil : ''}</small></div>
-        ${pts.length >= 2 ? courbe(pts, 'v', '', ' ' + sr.unite, dec(sr.unite), se.min != null ? se.min : undefined) : '<p class="note">Une seule valeur pour l’instant : la courbe apparaîtra au relevé suivant.</p>'}
+        ${pts.length >= 2 ? courbe(pts, 'v', '', ' ' + uniteAff, dec(sr.unite), se.min != null ? (impTemp ? versF(se.min) : se.min) : undefined) : '<p class="note">Une seule valeur pour l’instant : la courbe apparaîtra au relevé suivant.</p>'}
         ${r.peutRegler ? `<details class="seuils-capteur"><summary>🔔 Alerte${txtSeuil ? ' (réglée)' : ''}</summary><div class="ligne-seuils" data-cap-seuil="${esc(sr.mesure)}">
           <label>sous <input type="number" step="any" data-s="min" value="${se.min ?? ''}" placeholder="—"></label>
           <label>au-dessus de <input type="number" step="any" data-s="max" value="${se.max ?? ''}" placeholder="—"></label>
           <span>${esc(sr.unite || '')}</span><button class="mini principal" data-s-ok>Enregistrer</button></div>
           <p class="note">Alerte MeshCore (et notification du navigateur, carte ouverte) quand le dernier relevé sort de ces limites. Laissez vide pour ne pas surveiller.</p></details>` : ''}</div>`;
     }).join('') : '<div class="vide">Aucune mesure enregistrée. Choisissez un intervalle de relevé, ou « Relever maintenant ».</div>'}
-    ${(() => { const m = r.series.filter((sr) => (r.masquees || []).includes(sr.mesure)); return m.length ? `<details class="mesures-masquees"><summary>🙈 Mesures masquées (${m.length})</summary>${m.map((sr) => { const d = sr.points[sr.points.length - 1]; return `<div class="ligne-masquee"><span>${esc(libelleCapteur(r, sr.mesure))} <small>${esc(sr.mesure.replace(':', ' · canal '))} · dernier ${fmt(d[1], 2, ' ' + sr.unite)}</small></span>${r.peutRegler ? `<button class="mini" data-cap-afficher="${esc(sr.mesure)}">👁 Réafficher</button>` : ''}</div>`; }).join('')}</details>` : ''; })()}    ${r.peutRegler && (r.series.length || Object.keys(r.libelles || {}).length) ? `<details class="reinit-capteurs"><summary>♻ Remettre à zéro</summary>
+    ${(() => { const m = r.series.filter((sr) => (r.masquees || []).includes(sr.mesure)); return m.length ? `<details class="mesures-masquees"><summary>🙈 Mesures masquées (${m.length})</summary>${m.map((sr) => { const d = sr.points[sr.points.length - 1]; return `<div class="ligne-masquee"><span>${esc(libelleCapteur(r, sr.mesure))} <small>${esc(sr.mesure.replace(':', ' · canal '))} · dernier ${valCapteur(d[1], sr.unite, 2)}</small></span>${r.peutRegler ? `<button class="mini" data-cap-afficher="${esc(sr.mesure)}">👁 Réafficher</button>` : ''}</div>`; }).join('')}</details>` : ''; })()}    ${r.peutRegler && (r.series.length || Object.keys(r.libelles || {}).length) ? `<details class="reinit-capteurs"><summary>♻ Remettre à zéro</summary>
       <p class="note">Après un renommage, un recâblage ou une mise à jour du capteur, les canaux peuvent changer de sens : les anciens noms et l’historique ne correspondent plus. Repartez de zéro :</p>
       <label class="case"><input type="radio" name="cap-hist" value="tout" checked> Effacer tout l’historique des mesures</label>
       <label class="case"><input type="radio" name="cap-hist" value="avant"> Effacer les relevés antérieurs au <input type="date" id="cap-avant" value="${new Date().toISOString().slice(0, 10)}"></label>
@@ -1768,7 +1779,7 @@ async function mcOuvrirFiche(cle, ongletInitial) {
   ];
   if (n.observateur) mesures.push(['Observateur', n.etatObservateur === 'offline' ? 'hors ligne' : 'en ligne'], ['Matériel', obs.modele || '–'], ['Firmware', obs.firmware || '–']);
   const voisins = d.voisins.slice(0, 40).map((v) => `<tr data-mc="${v.cle}"><td><span style="color:${v.snrEntendu ?? v.snrEmis != null ? couleurSnr(v.snrEntendu ?? v.snrEmis) : '#fb923c'}">●</span> ${esc(v.nom || v.cle.slice(0, 8))}</td>
-    <td class="num">${fmt(v.snrEntendu, 1)}</td><td class="num">${fmt(v.snrEmis, 1)}</td><td class="num">${v.distanceKm != null ? fmt(v.distanceKm, 1) : '–'}</td><td class="num">${v.nb}</td>
+    <td class="num">${fmt(v.snrEntendu, 1)}</td><td class="num">${fmt(v.snrEmis, 1)}</td><td class="num">${v.distanceKm != null ? fmt(window.distanceValeur ? distanceValeur(v.distanceKm, 1) : v.distanceKm, 1) : '–'}</td><td class="num">${v.nb}</td>
     <td>${esc(v.sources.map((s) => ({ rf: 'mesuré', chemin: 'chemin', trace: 'trace', voisinage: 'voisin déclaré' }[s])).join(', '))}</td>
     <td class="num">${n.lat != null && mc.noeuds.get(v.cle) && mc.noeuds.get(v.cle).lat != null ? `<button class="mini" data-mc-profil="${v.cle}" title="Profil de relief">⛰</button>` : ''}</td></tr>`).join('');
   zc.innerHTML = `
@@ -1799,7 +1810,7 @@ async function mcOuvrirFiche(cle, ongletInitial) {
       <p class="note">Le SNR et le RSSI d’un observateur ne valent que pour les paquets entendus <b>en direct</b> (0 saut). Les « sauts » comptent les répéteurs traversés.</p>
     </div>
     <div data-pf="voisins" hidden>
-      ${voisins ? `<table class="voisins"><thead><tr><th>Nœud</th><th class="num">SNR reçu</th><th class="num">SNR émis</th><th class="num">km</th><th class="num">Obs.</th><th>Source</th><th></th></tr></thead><tbody>${voisins}</tbody></table>
+      ${voisins ? `<table class="voisins"><thead><tr><th>Nœud</th><th class="num">SNR reçu</th><th class="num">SNR émis</th><th class="num">${window.uniteDistanceAbbr ? uniteDistanceAbbr() : 'km'}</th><th class="num">Obs.</th><th>Source</th><th></th></tr></thead><tbody>${voisins}</tbody></table>
       <p class="note">« Mesuré » : dernier saut vers un observateur (SNR réel). « Chemin » : déduit de la liste des répéteurs traversés par un paquet (préfixes de clé, rapprochés par la géographie).</p>` : '<div class="vide">Aucune liaison connue.</div>'}
     </div>
     <div data-pf="capteurs" hidden><div id="mc-capteurs-fiche"><div class="vide">Chargement…</div></div></div>
