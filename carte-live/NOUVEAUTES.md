@@ -2,6 +2,14 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.21.1
+
+### 🏷️ Stray name cleanup
+- The README and two wiki pages still named a long-gone example agent build (`agent-gaulix-raspberrypi-armv7`,
+  a leftover from this project's early history, before this map's own `live-mesh-agent-*` naming): fixed to the
+  real `live-mesh-agent-raspberrypi-armv7` build this project actually ships, and reworded generically. No code
+  or shipped binary changed.
+
 ## 1.21.0
 
 ### 🖨️ Printable emergency sheet
