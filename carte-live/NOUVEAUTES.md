@@ -2,6 +2,14 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.22.0
+
+### 🧰 Provision a node: one button to get a brand new node ready to hand out
+- **New screen, Program › 🧰 Provision a node** (administrator): plug a brand new Meshtastic node in by USB on the computer running the map, pick its port, click **Program this node**. The map does the rest on its own: detects the node and its firmware, offers a firmware update if it's old (points to the already built-in flasher), then applies a settings template (📋 Templates, "Fixed client" by default) and the network's base settings (preset, primary channel, and LoRa region when `REGION_LORA` is set — otherwise the screen asks you to pick one, since this edition serves several countries), with a read-back to check. Built for a volunteer who doesn't need to understand Meshtastic.
+- The plugged-in node becomes, for the duration of the provisioning, the map's local node (same mechanism as "🖥️ Server USB"): programming it goes through the same path as a remote node over LoRa, just faster and with no admin key to set (direct physical access). The previous main node is reconnected automatically once done.
+- Firmware update: always through the built-in web flasher (a brand new node has no Wi-Fi configured yet, so the Wi-Fi update doesn't apply); the screen explains this and brings you back here once the node is reflashed and plugged back in.
+- See the wiki, *Remote Programming* page, "Provisioning a node" section.
+
 ## 1.21.2
 
 ### 🏷️ "Gaulix" name cleanup (follow-up): session cookie and browser-side technical keys

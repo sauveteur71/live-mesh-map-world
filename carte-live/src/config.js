@@ -142,6 +142,11 @@ const config = {
   lienDistanceMaxKm: nombre('LIEN_DISTANCE_MAX_KM', 120),
   // Preset LoRa du réseau (pour le temps d'émission) si le module radio ne l'a pas communiqué
   reseauPreset: texte('RESEAU_PRESET', 'LONG_FAST'),
+  // Région LoRa Meshtastic du réseau (EU_868, US, ANZ…), utilisée pour provisionner un module neuf (Programmer ›
+  // 🧰 Provisionner un module). Cette édition sert plusieurs pays : contrairement au preset, il n'y a pas de valeur
+  // par défaut sûre (RADIO_FREQ_MHZ est une fréquence, pas une région Meshtastic) ; vide, l'administrateur choisit
+  // la région dans l'écran de provisionnement avant de programmer.
+  regionLora: texte('REGION_LORA', ''),
   fichierBase: texte('FICHIER_BASE', '/data/carte-live.db'),
   // MeshCore : flux des observateurs (meshcoretomqtt) et republication de ce que capte le companion de la carte
   meshcore: {
