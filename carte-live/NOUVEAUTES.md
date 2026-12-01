@@ -2,6 +2,18 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.23.0
+
+### 💾 Survival backup of the project: reinstalling the map if GitHub and internet disappear
+- **New `exporter-sauvegarde-complete.sh` script** (repository root): bundles the project's source code at its
+  current state (`git archive`, offline), the relief and offline map tiles already downloaded (read from the
+  data folder or straight from the running Docker container), step-by-step offline reinstall instructions, and
+  optionally (`--avec-image-docker`) the already-built Docker image, for a genuinely 100% offline restart.
+- Never picks up accounts, settings or personal data: it complements the map's existing "Full backup"
+  (*Management › Backup*), which assumes internet stays available afterwards.
+- See the wiki, "Working without internet" page, "Backing up the project itself for survival" section, for the
+  full procedure and the accepted limitations (rebuilding the image without internet, broadcasting over the mesh).
+
 ## 1.22.0
 
 ### 🧰 Provision a node: one button to get a brand new node ready to hand out
