@@ -99,7 +99,7 @@ La carte signale dans les alertes un nœud qui continue d'envoyer sa position al
 ## Carroyage DFCI
 Le carroyage DFCI des pompiers (forêts, secours) est intégré à la carte :
 - **Couches ▾ › Carroyage DFCI** : la grille s'affiche selon le zoom (carrés de 100 km, de 20 km, carreaux de 2 km, puis les 5 zones de 1 km au plus près), avec le code de chaque carré.
-- **Coordonnées** : partout où la carte donne des coordonnées (clic droit, fiche d'un nœud, recherche), le **code DFCI** du point s'affiche avec un bouton *Copier* (ex. `HF20B2.1`), à côté des coordonnées GPS, DMS et UTM. Hors de France métropolitaine, le code DFCI ne s'affiche pas (grille Lambert-93, valable uniquement en métropole) : seules les coordonnées GPS/DMS/UTM restent, utilisables partout dans le monde.
+- **Coordonnées** : partout où la carte donne des coordonnées (clic droit, fiche d'un nœud, recherche), le **code DFCI** du point s'affiche avec un bouton *Copier* (ex. `HF20B2.1`), à côté des coordonnées GPS, DMS, UTM et **MGRS** (référence militaire complète, carré de 100 km et 10 chiffres, précision 1 m, utilisable par ATAK et les moyens militaires). Hors de France métropolitaine, le code DFCI ne s'affiche pas (grille Lambert-93, valable uniquement en métropole) : les coordonnées GPS/DMS/UTM/MGRS restent, utilisables partout dans le monde.
 - **Recherche** : tapez un code (`HF20B2`, `HF20B2.1` ou seulement `HF20`) dans la barre de recherche : la carte se centre dessus et trace le carré.
 - **Signalements** : le message envoyé en LoRa et la main courante donnent aussi le code DFCI.
 
@@ -116,7 +116,7 @@ Un clic droit (ou un appui long sur téléphone) sur un nœud, dans une liste ou
 - 🧭 chemin depuis le companion (MeshCore, membre) : voir [[MeshCore]] ;
 - 🗑 **supprimer ce nœud** (administrateur) : pour un nœud qui n'existe plus. Il disparaît de la carte et de la base (positions, télémétrie, liaisons) ; un nœud MeshCore est aussi retiré des contacts du companion. S'il émet encore, il réapparaîtra à sa prochaine annonce.
 
-Le clic droit ailleurs sur la carte garde son menu habituel, enrichi : il affiche d'abord les coordonnées du point cliqué (GPS, DMS, UTM, DFCI en France métropolitaine, chacune avec un bouton *Copier*) et des liens *cartes.gouv.fr* / *Google Maps* / GPS du téléphone, puis une liste d'actions :
+Le clic droit ailleurs sur la carte garde son menu habituel, enrichi : il affiche d'abord les coordonnées du point cliqué (GPS, DMS, UTM, MGRS, DFCI en France métropolitaine, chacune avec un bouton *Copier*) et des liens *cartes.gouv.fr* / *Google Maps* / GPS du téléphone, puis une liste d'actions :
 - 🎯 **Centrer / zoomer ici** ;
 - 🔗 **Copier un lien vers ce point** (rouvre la carte centrée dessus, zoom compris) ;
 - ⛰ **Altitude de ce point** (lecture directe dans le relief déjà en mémoire, aucun calcul de couverture ; fonctionne partout dans le monde, pas seulement en France) ;

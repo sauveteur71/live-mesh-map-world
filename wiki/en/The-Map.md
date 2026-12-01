@@ -99,7 +99,7 @@ The map flags in the alerts a node that keeps sending its position while the GPS
 ## DFCI grid
 The French firefighters' DFCI grid (forests, rescue) is built into the map:
 - **Layers ▾ › DFCI grid**: the grid is shown according to zoom (100 km squares, 20 km squares, 2 km squares, then the 5 zones of 1 km when zoomed in), with each square's code.
-- **Coordinates**: wherever the map gives coordinates (right-click, node sheet, search), the point's **DFCI code** is shown with a *Copy* button (e.g. `HF20B2.1`), next to the GPS, DMS and UTM coordinates. Outside metropolitan France the DFCI code is not shown (it relies on the Lambert-93 grid, valid only there): only the GPS/DMS/UTM coordinates remain, usable anywhere in the world.
+- **Coordinates**: wherever the map gives coordinates (right-click, node sheet, search), the point's **DFCI code** is shown with a *Copy* button (e.g. `HF20B2.1`), next to the GPS, DMS, UTM and **MGRS** coordinates (full military reference, 100 km square plus 10 digits, 1 m precision, usable by ATAK and military assets). Outside metropolitan France the DFCI code is not shown (it relies on the Lambert-93 grid, valid only there): the GPS/DMS/UTM/MGRS coordinates remain, usable anywhere in the world.
 - **Search**: type a code (`HF20B2`, `HF20B2.1` or just `HF20`) in the search bar: the map centres on it and draws the square.
 - **Reports**: the message sent over LoRa and the log book also give the DFCI code.
 
@@ -116,7 +116,7 @@ A right-click (or long press on a phone) on a node, in a list or on the map, ope
 - 🧭 path from the companion (MeshCore, member): see [[MeshCore]];
 - 🗑 **delete this node** (administrator): for a node that no longer exists. It disappears from the map and the database (positions, telemetry, links); a MeshCore node is also removed from the companion's contacts. If it still transmits, it will reappear at its next advert.
 
-Right-clicking elsewhere on the map keeps its usual menu, now richer: it first shows the clicked point's coordinates (GPS, DMS, UTM, DFCI in metropolitan France, each with a *Copy* button) and *cartes.gouv.fr* / *Google Maps* / phone GPS links, then a list of actions:
+Right-clicking elsewhere on the map keeps its usual menu, now richer: it first shows the clicked point's coordinates (GPS, DMS, UTM, MGRS, DFCI in metropolitan France, each with a *Copy* button) and *cartes.gouv.fr* / *Google Maps* / phone GPS links, then a list of actions:
 - 🎯 **Center / zoom here**;
 - 🔗 **Copy a link to this point** (reopens the map centred on it, zoom included);
 - ⛰ **Elevation of this point** (read straight from the terrain already in memory, no coverage calculation; works everywhere in the world, not only in France);
