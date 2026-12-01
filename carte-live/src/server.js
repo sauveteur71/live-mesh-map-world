@@ -93,7 +93,9 @@ const fs = require('fs');
 const journal = (...a) => console.log(new Date().toISOString(), ...a);
 
 const stockage = creerStockage(config.fichierBase);
-const reseau = creerReseau(stockage, config);
+// presetReseau est une déclaration de fonction (hissée) définie plus bas dans ce fichier : la référence est
+// valide dès maintenant, l'appel réel n'a lieu qu'au traitement d'un paquet, bien après le chargement du module.
+const reseau = creerReseau(stockage, config, () => presetReseau());
 const canaux = preparerCanaux(config.canaux);
 journal(`Configured channels: ${canaux.map((c) => `${c.nom} (hash ${c.hachage})`).join(', ')}`);
 const canauxMc = preparerCanauxMc(config.meshcore.canaux);
@@ -5215,7 +5217,7 @@ async function purgeHoraire() {
   const t0 = Date.now();
   const nMt = await stockage.purger(config.retentionJours, config.messagesRetentionJours);
   const n = nMt + chronoTache('purge MeshCore', () => reseauMc.purger(config.retentionJours, config.meshcore.retentionPaquetsJours));
-  chronoTache('nettoyage des liens impossibles', () => reseau.nettoyer());
+  chronoTache('signalement des liens invraisemblables', () => reseau.nettoyer());
   return { n, dureeS: Math.round((Date.now() - t0) / 100) / 10 };
 }
 setInterval(() => purgeHoraire().then(({ n, dureeS }) => {
@@ -5227,7 +5229,7 @@ stockage.purger(config.retentionJours, config.messagesRetentionJours).catch((e) 
 setTimeout(() => reseauMc.purger(config.retentionJours, config.meshcore.retentionPaquetsJours), 60000);
 {
   const n = reseau.nettoyer();
-  if (n.positions || n.liens) journal(`Cleanup: ${n.positions} invalid position(s), ${n.liens} impossible link(s) removed`);
+  if (n.positions || n.liens) journal(`Cleanup: ${n.positions} invalid position(s) cleared, ${n.liens} unlikely link(s) flagged as suspect`);
 }
 
 serveur.listen(config.port, () => journal(`Live Mesh Map listening on port ${config.port}`));
