@@ -2,6 +2,16 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.21.0
+
+### 🖨️ Printable emergency sheet
+- New **"Printable emergency sheet"** button (full map's *Tools* menu, and a link on the public map): a printable
+  page (`/fiche-papier`, no login needed) bringing together the reference channel directory (same source as
+  `/api/public/rejoindre`) and the list of currently known nodes (name, role, status, last known position, last
+  contact), under the same privacy rules as the public map (rounded positions, nothing restricted). A "Print /
+  PDF" button, like the map's other printable pages. Can be turned off with the "fiche-papier" setting.
+- A paper backup for a crisis command post: usable if even the screens or the power go out.
+
 ## 1.20.0
 
 ### 📡 Public map: a clear "reconnecting" indicator
