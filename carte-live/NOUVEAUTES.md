@@ -2,6 +2,15 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.24.0
+
+### 🆘 Resilience and community support: beacon messages, priority alerts, node autonomy badge
+- **📣 Beacon messages** (Messages tab, any signed-in account): short, ready-made messages ("Evacuation needed", "Drinking water available", "Road blocked here"…), sent on a channel with one click, no need to write a text. Built for a non-ham volunteer. Built-in catalogue, customisable by a manager or the administrator (✏️ Manage: add, edit or remove your own beacon messages; built-in ones stay fixed).
+- **Alert messages shown first**: a message recognised as an alert (an explicit 🆘 marker, a dedicated alert channel, or a keyword at the start of the message — SOS, emergency, help… an adjustable list) is moved to the top of the message list and shown in an always-visible banner, whatever channel it came from, instead of being buried in the normal flow. Beacon messages marked "alert" carry this marker automatically; a "🆘 Mark as alert" checkbox is also available on the free-text send form (administrator).
+- **Pictograms** next to the text of beacon and alert messages (💧 🚑 🔥 🚧 🏠…): recognisable without reading the text, useful across a language barrier too.
+- **"Remaining autonomy" badge** on a battery-powered node's record: an estimate in days (a rough order of magnitude, not a precise measurement), computed from telemetry already received (battery level), accounting for a solar panel without having to model it. See the wiki, *Messages* page, for the method.
+- See the wiki, *Messages* and *The map* (a node's record) pages.
+
 ## 1.23.0
 
 ### 💾 Survival backup of the project: reinstalling the map if GitHub and internet disappear
