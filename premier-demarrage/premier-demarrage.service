@@ -1,5 +1,7 @@
-# systemd unit installed by Raspberry Pi Imager's firstrun.sh (see the wiki, "Installation with no command
-# line" page). Runs premier-demarrage.sh after firstrun.sh's own automatic reboot, once the network is ready.
+# systemd unit installed by Raspberry Pi Imager's own first-boot customisation (firstrun.sh on Bookworm,
+# cloud-init's write_files on Trixie — see the wiki, "Installation with no command line" page). Runs
+# premier-demarrage.sh once the network is ready — after firstrun.sh's own automatic reboot on Bookworm, or
+# started directly by cloud-init's runcmd ("enable --now") on Trixie, which does not always reboot on its own.
 # Does not run again once the map is installed (ConditionPathExists).
 [Unit]
 Description=Live mesh map: automatic install on first boot

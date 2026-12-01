@@ -1,11 +1,14 @@
 #!/bin/sh
 # Automatic install of the live mesh map on a Raspberry Pi's first boot, with no command typed by the user.
 # Run by the carte-live-premier-demarrage.service systemd service (see the wiki, "Installation with no command
-# line" page), itself installed by Raspberry Pi Imager's firstrun.sh.
+# line" page), itself installed by Raspberry Pi Imager's own first-boot customisation — firstrun.sh on
+# Raspberry Pi OS Bookworm, cloud-init (write_files + runcmd) on Trixie — whichever one Imager wrote for the
+# system picked in "Edit settings".
 #
-# This file is NOT meant to be run by hand: it is written by copy-paste into firstrun.sh, which copies it onto
-# the system on first boot (this file in the repository is a reference copy, used to test it and to keep the
-# wiki in sync with the same content).
+# This file is NOT meant to be run by hand: it is written by copy-paste into firstrun.sh or into user-data,
+# which copies it onto the system on first boot (this file in the repository is a reference copy, used to
+# test it and to keep the wiki in sync with the same content, for both delivery mechanisms — see
+# generer-bloc.sh and cloud-init/generer-bloc-cloud-init.sh).
 #
 # Logic: waits for the network, then reuses install.sh as-is (same script, same options as a manual install),
 # with nothing typed on a keyboard. It only does one extra thing: once the map is running, it writes the

@@ -5,11 +5,14 @@ cat > /usr/local/sbin/carte-live-premier-demarrage.sh <<'BLOC_SCRIPT_CARTE_LIVE'
 #!/bin/sh
 # Automatic install of the live mesh map on a Raspberry Pi's first boot, with no command typed by the user.
 # Run by the carte-live-premier-demarrage.service systemd service (see the wiki, "Installation with no command
-# line" page), itself installed by Raspberry Pi Imager's firstrun.sh.
+# line" page), itself installed by Raspberry Pi Imager's own first-boot customisation — firstrun.sh on
+# Raspberry Pi OS Bookworm, cloud-init (write_files + runcmd) on Trixie — whichever one Imager wrote for the
+# system picked in "Edit settings".
 #
-# This file is NOT meant to be run by hand: it is written by copy-paste into firstrun.sh, which copies it onto
-# the system on first boot (this file in the repository is a reference copy, used to test it and to keep the
-# wiki in sync with the same content).
+# This file is NOT meant to be run by hand: it is written by copy-paste into firstrun.sh or into user-data,
+# which copies it onto the system on first boot (this file in the repository is a reference copy, used to
+# test it and to keep the wiki in sync with the same content, for both delivery mechanisms — see
+# generer-bloc.sh and cloud-init/generer-bloc-cloud-init.sh).
 #
 # Logic: waits for the network, then reuses install.sh as-is (same script, same options as a manual install),
 # with nothing typed on a keyboard. It only does one extra thing: once the map is running, it writes the
@@ -161,8 +164,10 @@ BLOC_SCRIPT_CARTE_LIVE
 chmod +x /usr/local/sbin/carte-live-premier-demarrage.sh
 
 cat > /etc/systemd/system/carte-live-premier-demarrage.service <<'BLOC_UNITE_CARTE_LIVE'
-# systemd unit installed by Raspberry Pi Imager's firstrun.sh (see the wiki, "Installation with no command
-# line" page). Runs premier-demarrage.sh after firstrun.sh's own automatic reboot, once the network is ready.
+# systemd unit installed by Raspberry Pi Imager's own first-boot customisation (firstrun.sh on Bookworm,
+# cloud-init's write_files on Trixie — see the wiki, "Installation with no command line" page). Runs
+# premier-demarrage.sh once the network is ready — after firstrun.sh's own automatic reboot on Bookworm, or
+# started directly by cloud-init's runcmd ("enable --now") on Trixie, which does not always reboot on its own.
 # Does not run again once the map is installed (ConditionPathExists).
 [Unit]
 Description=Live mesh map: automatic install on first boot
