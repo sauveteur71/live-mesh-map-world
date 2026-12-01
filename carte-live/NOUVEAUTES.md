@@ -2,6 +2,17 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.19.0
+
+### 📴 Audit: zero external call at normal usage time
+- Full audit of `carte-live/public/`: every JavaScript/CSS library (Leaflet, MapLibre GL, protomaps-leaflet, D3)
+  was already self-hosted from the server's own `node_modules`, never from a CDN, and no font is downloaded
+  from Google Fonts or elsewhere. No code change was needed there.
+- New wiki page, **Working without internet** (French: *Fonctionner sans internet*), documenting what never
+  needs internet once the map is open, what still does by nature (default map tiles, optional weather/radar
+  layers, the donor wall) and how each degrades gracefully, and better documenting the already-built offline
+  basemap (PMTiles/Protomaps) as the answer to the default tiles' internet dependency.
+
 ## 1.18.0
 
 ### 🖥️ Install with no command line at all, now also for Raspberry Pi OS Trixie (cloud-init)

@@ -23,6 +23,7 @@
 - [[Cross-network bridge|Cross-Network-Bridge]]
 - [[Accounts and security|Accounts-and-Security]]
 - [[PostgreSQL archive|Archive PostgreSQL]]
+- [[Working without internet|Working-without-internet]]
 
 **Help**
 - [[Troubleshooting|Troubleshooting]]
