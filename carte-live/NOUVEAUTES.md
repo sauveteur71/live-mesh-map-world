@@ -2,6 +2,14 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.20.0
+
+### 📡 Public map: a clear "reconnecting" indicator
+- The public map's connection status dot now says in words when the server connection drops ("connection to
+  the server lost, reconnecting…") instead of silently going back to a neutral grey dot — matching the full
+  map's existing red "Reconnecting…" pill. On reconnection, nodes are refreshed automatically.
+- Part of "working without internet" (see the wiki): a short server outage should never look like a dead page.
+
 ## 1.19.0
 
 ### 📴 Audit: zero external call at normal usage time
