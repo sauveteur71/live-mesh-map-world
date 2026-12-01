@@ -93,7 +93,9 @@ const fs = require('fs');
 const journal = (...a) => console.log(new Date().toISOString(), ...a);
 
 const stockage = creerStockage(config.fichierBase);
-const reseau = creerReseau(stockage, config);
+// presetReseau est une déclaration de fonction (hissée) définie plus bas dans ce fichier : la référence est
+// valide dès maintenant, l'appel réel n'a lieu qu'au traitement d'un paquet, bien après le chargement du module.
+const reseau = creerReseau(stockage, config, () => presetReseau());
 const canaux = preparerCanaux(config.canaux);
 journal(`Configured channels: ${canaux.map((c) => `${c.nom} (hash ${c.hachage})`).join(', ')}`);
 const canauxMc = preparerCanauxMc(config.meshcore.canaux);
@@ -334,6 +336,7 @@ app.get('/api/config', (req, res) => {
     zoneNom: config.zoneNom,
     radio: true,
     rejoindre: adhesion.actif(),
+    flux: flux.actif(),
     meshcore: config.meshcore.actif && config.carte.reseaux !== 'meshtastic',
     reseaux: config.meshcore.actif ? config.carte.reseaux : 'meshtastic',
     mcRadioAttendue: config.meshcore.radioAttendue,
@@ -3734,6 +3737,31 @@ app.get('/api/rejoindre/lien-module', async (req, res) => {
   res.set('Cache-Control', 'no-store').json({ lien: q.url });
 });
 
+// ---- Flux public Atom (/flux.atom) : nouveaux nœuds, alertes publiques, messages des canaux publics ------------
+// Même principe que « Rejoindre le réseau » ci-dessus : rien n'est publié tant que l'administrateur n'a pas
+// explicitement activé le flux. alertesPubliques et dernieresAlertes sont définies plus bas (tâches périodiques) :
+// la référence ne pose pas de problème, elle n'est utilisée qu'au moment d'une requête, une fois le serveur démarré.
+const flux = require('./flux').creerFlux({
+  config, stockage, reseau, canauxPublicsMt,
+  alertesPubliques: () => alertesPubliques(dernieresAlertes),
+  journal: (...a) => journal('[Flux]', ...a),
+});
+app.get('/api/flux/reglages', (req, res) => {
+  if (!exigerAdmin(req, res)) return;
+  res.set('Cache-Control', 'no-store').json({ ...flux.lire(), canauxDisponibles: canauxPublicsMt() });
+});
+app.post('/api/flux/reglages', (req, res) => {
+  if (!exigerAdmin(req, res)) return;
+  try { res.json(flux.enregistrer(req.body || {})); } catch (e) { res.status(400).json({ erreur: e.message }); }
+});
+app.get(['/flux.atom', '/api/public/flux.atom'], (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const adresse = `${req.protocol}://${req.get('host')}`;
+  const xml = flux.generer(adresse);
+  if (xml == null) return res.status(404).set('Cache-Control', 'no-store').type('text/plain').send('Flux non publié par l’administrateur');
+  res.set('Cache-Control', 'public, max-age=60').type('application/atom+xml; charset=utf-8').send(xml);
+});
+
 // ---- Modules Meshtastic du réseau local, écoutés par UDP multicast (UDP_MESHTASTIC=oui) ---------------------------
 // Le module qui diffuse est repéré par ses propres paquets (sans mesure radio) : il devient la « passerelle » des paquets
 // qu'il entend, comme une passerelle MQTT.
@@ -5215,7 +5243,7 @@ async function purgeHoraire() {
   const t0 = Date.now();
   const nMt = await stockage.purger(config.retentionJours, config.messagesRetentionJours);
   const n = nMt + chronoTache('purge MeshCore', () => reseauMc.purger(config.retentionJours, config.meshcore.retentionPaquetsJours));
-  chronoTache('nettoyage des liens impossibles', () => reseau.nettoyer());
+  chronoTache('signalement des liens invraisemblables', () => reseau.nettoyer());
   return { n, dureeS: Math.round((Date.now() - t0) / 100) / 10 };
 }
 setInterval(() => purgeHoraire().then(({ n, dureeS }) => {
@@ -5227,7 +5255,7 @@ stockage.purger(config.retentionJours, config.messagesRetentionJours).catch((e) 
 setTimeout(() => reseauMc.purger(config.retentionJours, config.meshcore.retentionPaquetsJours), 60000);
 {
   const n = reseau.nettoyer();
-  if (n.positions || n.liens) journal(`Cleanup: ${n.positions} invalid position(s), ${n.liens} impossible link(s) removed`);
+  if (n.positions || n.liens) journal(`Cleanup: ${n.positions} invalid position(s) cleared, ${n.liens} unlikely link(s) flagged as suspect`);
 }
 
 serveur.listen(config.port, () => journal(`Live Mesh Map listening on port ${config.port}`));

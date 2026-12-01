@@ -24,6 +24,7 @@
 - **Mesurées** : SNR reçu par les passerelles, voisinage (NeighborInfo), traceroutes. Couleur selon le SNR, période réglable (*Liens 24 h*).
 - **Liaisons à sens unique** et **relais sourds** (*Réseau › Liaisons*) : un relais qui émet bien mais entend mal, avec l'écart estimé en dB.
 - **Chemins mesurés** : traceroutes automatiques, avec le SNR de chaque saut.
+- **Liaison invraisemblable** : trait en pointillés fins d'une couleur à part (jamais utilisée pour le SNR), avec une info-bulle qui l'explique. Signalée quand la distance réelle entre les deux nœuds dépasse largement la portée plausible du preset radio du réseau (marge généreuse : un vrai DX longue distance en vue directe reste possible et n'est jamais signalé). La cause la plus probable est un pont MQTT communautaire qui réémet localement en LoRa un paquet reçu par MQTT depuis un réseau lointain (parfois à des centaines de km), plutôt qu'une vraie réception radio directe. La liaison reste affichée et cliquable : elle n'est jamais masquée, seulement signalée. Réglage de la borne (et sa marge au-delà du preset) dans *Réglages › Seuils et alertes › Liaison directe jugée suspecte au-delà de*.
 
 ## Trafic en direct
 Chaque paquet est animé : une comète parcourt le trajet saut par saut, les liaisons empruntées s'allument et les axes les plus utilisés depuis 10 min sont soulignés. Quand les relais intermédiaires ne sont pas connus, le trajet le plus probable est tracé en pointillé.
@@ -75,6 +76,16 @@ Réglages : *Outils › 📤 Carte publique et exports › Mur des donateurs* (a
 
 Clé HelloAsso et jeton GitHub ne sont jamais renvoyés au navigateur ni écrits dans le journal : un secret déjà saisi apparaît comme « •••••• (inchangé) », et un champ laissé vide garde la valeur précédente. Les mêmes réglages existent dans le `.env` (`HELLOASSO_*`, `GITHUB_SPONSORS_*`) ; ceux faits depuis la carte sont enregistrés dans `/data/donateurs.json` et priment. Aucune adresse e-mail ni adresse postale n'est jamais lue.
 
+## Flux RSS/Atom
+Une mairie, un PC de crise ou un radioclub peut suivre l'activité du réseau **sans compte**, dans son lecteur de flux habituel (Thunderbird, Feedly…), à l'adresse `/flux.atom`. **Rien n'est publié par défaut** : l'administrateur active le flux et choisit ce qu'il contient, dans *Outils › 📤 Carte publique et exports › Flux RSS/Atom*.
+
+Trois sources, chacune activable séparément :
+- **Nouveaux nœuds vus** : nom, rôle et position arrondie comme sur la carte publique (jamais la position exacte d'un client).
+- **Alertes publiques** : les mêmes que la carte publique (vigilance météo, feux de forêt…) — jamais une alerte de secteur, d'équipe ou de mode urgence, qui porterait le nom et la position d'un intervenant.
+- **Messages d'un ou plusieurs canaux**, choisis parmi les canaux Meshtastic déjà à la **clé par défaut** (« publics », les mêmes que la démonstration) — jamais un canal secondaire chiffré avec sa propre clé, et jamais un message direct. Le choix est revérifié à chaque lecture du flux : un canal qui ne serait plus public disparaît de lui-même.
+
+Au plus 100 entrées (réglable), recalculées au plus une fois par minute et partagées entre tous les lecteurs de flux. Tant que le flux n'est pas activé, `/flux.atom` répond 404.
+
 ## Favoris et « Mes nœuds »
 Dans la fiche d'un nœud, Meshtastic ou MeshCore (compte connecté) :
 - **☆ Favori** : le nœud passe en tête des listes, avec une ⭐ ;
@@ -99,7 +110,7 @@ La carte signale dans les alertes un nœud qui continue d'envoyer sa position al
 ## Carroyage DFCI
 Le carroyage DFCI des pompiers (forêts, secours) est intégré à la carte :
 - **Couches ▾ › Carroyage DFCI** : la grille s'affiche selon le zoom (carrés de 100 km, de 20 km, carreaux de 2 km, puis les 5 zones de 1 km au plus près), avec le code de chaque carré.
-- **Coordonnées** : partout où la carte donne des coordonnées (clic droit, fiche d'un nœud, recherche), le **code DFCI** du point s'affiche avec un bouton *Copier* (ex. `HF20B2.1`), à côté des coordonnées GPS, DMS et UTM. Hors de France métropolitaine, le code DFCI ne s'affiche pas (grille Lambert-93, valable uniquement en métropole) : seules les coordonnées GPS/DMS/UTM restent, utilisables partout dans le monde.
+- **Coordonnées** : partout où la carte donne des coordonnées (clic droit, fiche d'un nœud, recherche), le **code DFCI** du point s'affiche avec un bouton *Copier* (ex. `HF20B2.1`), à côté des coordonnées GPS, DMS, UTM et **MGRS** (référence militaire complète, carré de 100 km et 10 chiffres, précision 1 m, utilisable par ATAK et les moyens militaires). Hors de France métropolitaine, le code DFCI ne s'affiche pas (grille Lambert-93, valable uniquement en métropole) : les coordonnées GPS/DMS/UTM/MGRS restent, utilisables partout dans le monde.
 - **Recherche** : tapez un code (`HF20B2`, `HF20B2.1` ou seulement `HF20`) dans la barre de recherche : la carte se centre dessus et trace le carré.
 - **Signalements** : le message envoyé en LoRa et la main courante donnent aussi le code DFCI.
 
@@ -116,7 +127,7 @@ Un clic droit (ou un appui long sur téléphone) sur un nœud, dans une liste ou
 - 🧭 chemin depuis le companion (MeshCore, membre) : voir [[MeshCore]] ;
 - 🗑 **supprimer ce nœud** (administrateur) : pour un nœud qui n'existe plus. Il disparaît de la carte et de la base (positions, télémétrie, liaisons) ; un nœud MeshCore est aussi retiré des contacts du companion. S'il émet encore, il réapparaîtra à sa prochaine annonce.
 
-Le clic droit ailleurs sur la carte garde son menu habituel, enrichi : il affiche d'abord les coordonnées du point cliqué (GPS, DMS, UTM, DFCI en France métropolitaine, chacune avec un bouton *Copier*) et des liens *cartes.gouv.fr* / *Google Maps* / GPS du téléphone, puis une liste d'actions :
+Le clic droit ailleurs sur la carte garde son menu habituel, enrichi : il affiche d'abord les coordonnées du point cliqué (GPS, DMS, UTM, MGRS, DFCI en France métropolitaine, chacune avec un bouton *Copier*) et des liens *cartes.gouv.fr* / *Google Maps* / GPS du téléphone, puis une liste d'actions :
 - 🎯 **Centrer / zoomer ici** ;
 - 🔗 **Copier un lien vers ce point** (rouvre la carte centrée dessus, zoom compris) ;
 - ⛰ **Altitude de ce point** (lecture directe dans le relief déjà en mémoire, aucun calcul de couverture ; fonctionne partout dans le monde, pas seulement en France) ;

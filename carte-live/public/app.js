@@ -44,6 +44,11 @@ const SNR = [
   { min: -Infinity, nom: 'Limite', hex: '#ff5c6c' },
 ];
 const couleurSnr = (snr) => (snr == null ? '#7d8fa3' : SNR.find((s) => snr >= s.min).hex);
+// Liaison directe invraisemblable pour la distance réelle entre les deux nœuds et la portée plausible du preset
+// radio (voir src/portee-presets.js) : probablement un pont MQTT distant qui réémet localement en LoRa un
+// paquet reçu depuis un réseau lointain. Couleur très distincte de la palette SNR (jamais utilisée ailleurs sur
+// la carte) pour qu'elle saute aux yeux sans se confondre avec une mauvaise liaison radio ordinaire.
+const COULEUR_SUSPECT = '#d946ef';
 
 const etat = {
   config: null,
@@ -115,28 +120,8 @@ function dms(v, pos, neg) {
   const a = Math.abs(v), d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf), sec = (mf - m) * 60;
   return `${d}°${String(m).padStart(2, '0')}′${sec.toFixed(1).padStart(4, '0').replace('.', ',')}″${v >= 0 ? pos : neg}`;
 }
-// WGS84 (degrés) → UTM : zone, lettre de bande MGRS, easting/northing (mètres). Formules de Snyder (USGS),
-// précision décamétrique largement suffisante pour repérer un point sur une carte ou donner une position radio.
-// Valable de 80°S à 84°N (hors Universal Polar Stereographic aux pôles) : couvre la quasi-totalité des terres émergées.
-function versUtm(lat, lon) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -80 || lat > 84) return null;
-  const a = 6378137, f = 1 / 298.257223563, e2 = f * (2 - f), ep2 = e2 / (1 - e2), k0 = 0.9996, rad = Math.PI / 180;
-  const zone = Math.floor((lon + 180) / 6) + 1;
-  const lon0 = (zone - 1) * 6 - 180 + 3;
-  const phi = lat * rad, lam = (lon - lon0) * rad;
-  const s = Math.sin(phi), c = Math.cos(phi), t = Math.tan(phi);
-  const N = a / Math.sqrt(1 - e2 * s * s);
-  const T = t * t, C = ep2 * c * c, A = c * lam;
-  const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * phi
-    - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * phi)
-    + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * phi)
-    - (35 * e2 ** 3 / 3072) * Math.sin(6 * phi));
-  const x = k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120) + 500000;
-  let y = k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
-  if (lat < 0) y += 10000000; // hémisphère sud : origine Nord décalée (convention UTM)
-  const bande = 'CDEFGHJKLMNPQRSTUVWXX'[Math.min(20, Math.max(0, Math.floor((lat + 80) / 8)))]; // bandes MGRS (sans I ni O)
-  return { zone, bande, x, y, texte: `${zone}${bande} ${Math.round(x)} ${Math.round(y)}` };
-}
+// Projection UTM et référence MGRS complète : voir mgrs.js (module partagé, chargé avant ce fichier).
+function versUtm(lat, lon) { return window.MGRS && MGRS.versUtm(lat, lon); }
 function blocCoords(lat, lon, opts = {}) {
   if (lat == null || lon == null) return '';
   const dec = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -145,6 +130,7 @@ function blocCoords(lat, lon, opts = {}) {
     <div class="coords-l"><span>GPS</span><b class="mono">${dec}</b><button class="mini" data-copier="${dec}" title="Copier les coordonnées décimales">Copier</button></div>
     <div class="coords-l"><span>DMS</span><b class="mono">${sexa}</b><button class="mini" data-copier="${sexa}" title="Copier en degrés, minutes, secondes">Copier</button></div>
     ${(() => { const u = versUtm(lat, lon); return u ? `<div class="coords-l"><span title="Projection UTM (zone, est, nord)">UTM</span><b class="mono">${u.texte}</b><button class="mini" data-copier="${u.texte}" title="Copier les coordonnées UTM">Copier</button></div>` : ''; })()}
+    ${(() => { const m = window.MGRS && MGRS.versMgrs(lat, lon); return m ? `<div class="coords-l"><span title="Référence MGRS (grille militaire mondiale) : carré de 100 km puis 5+5 chiffres, précision 1 m — utilisable par ATAK et les moyens militaires">MGRS</span><b class="mono">${m.texte}</b><button class="mini" data-copier="${m.texte}" title="Copier la référence MGRS">Copier</button></div>` : ''; })()}
     ${(() => { const d = window.DFCI && DFCI.versDfci(lat, lon); return d ? `<div class="coords-l"><span title="Carroyage DFCI (carreau de 2 km et zone 1 à 5)">DFCI</span><b class="mono">${d}</b><button class="mini" data-copier="${d}" title="Copier le code DFCI">Copier</button></div>` : ''; })()}
     <div class="coords-l liens-carto">${opts.alt != null ? `<span>Alt.</span><b>${Math.round(opts.alt)} m</b>` : ''}
       <a href="https://cartes.gouv.fr/explorer-les-cartes/?c=${lon.toFixed(5)},${lat.toFixed(5)}&z=16&l=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2$GEOPORTAIL:OGC:WMTS(1;1;0)&permalink=yes" target="_blank" rel="noopener" title="Carte IGN sur cartes.gouv.fr (remplace le Géoportail)">cartes.gouv.fr</a>
@@ -564,7 +550,6 @@ function dessinerLiens() {
     const noeudA = etat.noeuds.get(l.a), noeudB = etat.noeuds.get(l.b);
     if (!noeudA || !noeudB || noeudA.lat == null || noeudB.lat == null) continue;
     if (etat.zone && !dansZone(noeudA) && !dansZone(noeudB)) continue;
-    if (distanceKm(noeudA, noeudB) > (etat.config.lienDistanceMaxKm || 120)) continue;
     const cle = [Math.min(l.a, l.b), Math.max(l.a, l.b), l.source].join(':');
     const f = fusion.get(cle);
     if (!f) fusion.set(cle, { ...l, noeudA, noeudB });
@@ -572,6 +557,7 @@ function dessinerLiens() {
       f.nb += l.nb;
       f.dernierVu = Math.max(f.dernierVu, l.dernierVu);
       if (l.snr != null && (f.snr == null || l.snr > f.snr)) f.snr = l.snr;
+      if (l.suspect) f.suspect = true;
     }
   }
   for (const l of fusion.values()) {
@@ -579,18 +565,21 @@ function dessinerLiens() {
     const opacite = Math.max(0.18, 0.85 - age * 0.7);
     const style = {
       pane: 'liens',
-      color: couleurSnr(l.snr),
-      weight: epaisseurLien(Math.min(1 + Math.log2(1 + l.nb) * 0.6, 4)),
-      opacity: opaciteLien(opacite),
-      dashArray: l.source === 'voisinage' ? '6 5' : l.source === 'traceroute' ? '2 5' : null,
+      color: l.suspect ? COULEUR_SUSPECT : couleurSnr(l.snr),
+      weight: epaisseurLien(Math.min(1 + Math.log2(1 + l.nb) * 0.6, 4) + (l.suspect ? 0.6 : 0)),
+      opacity: opaciteLien(l.suspect ? Math.max(opacite, 0.7) : opacite),
+      dashArray: l.suspect ? '1 7' : l.source === 'voisinage' ? '6 5' : l.source === 'traceroute' ? '2 5' : null,
     };
     const ligne = L.polyline([[l.noeudA.lat, l.noeudA.lon], [l.noeudB.lat, l.noeudB.lon]], style);
-    const dist = distanceKm(l.noeudA, l.noeudB);
+    const dist = l.distanceKm ?? distanceKm(l.noeudA, l.noeudB);
     ligne.bindTooltip(
       `<b>${esc(nomNoeud(l.a))} ↔ ${esc(nomNoeud(l.b))}</b><br>` +
         `${{ rf: 'Liaison radio directe', voisinage: 'Voisinage déclaré', traceroute: 'Traceroute' }[l.source]}` +
         `<br>SNR ${fmt(l.snr, 1, ' dB')}${l.rssi != null ? ' · RSSI ' + fmt(l.rssi, 0, ' dBm') : ''}` +
-        `<br>${l.nb} observation${l.nb > 1 ? 's' : ''} · ${dist != null ? fmt(dist, 1, ' km') : ''} · ${ilYa(l.dernierVu)}`,
+        `<br>${l.nb} observation${l.nb > 1 ? 's' : ''} · ${dist != null ? fmt(dist, 1, ' km') : ''} · ${ilYa(l.dernierVu)}` +
+        (l.suspect
+          ? '<br><b style="color:' + COULEUR_SUSPECT + '">⚠ Liaison invraisemblable</b><br>Distance bien supérieure à la portée plausible du preset radio : probable pont MQTT distant qui réémet localement en LoRa un paquet reçu depuis un réseau lointain, plutôt qu’une vraie réception radio directe.'
+          : ''),
       { className: 'info', sticky: true }
     );
     ligne.on('click', (e) => { L.DomEvent.stopPropagation(e); ficheLiaison(l.a, l.b); });
@@ -608,12 +597,14 @@ function ficheLiaison(a, b) {
   const bloc = (de, vers) => {
     const l = sens(de.num, vers.num);
     return `<h3>${esc(nomNoeud(vers.num))} entend ${esc(nomNoeud(de.num))}</h3>` + (l.length
-      ? l.sort((x, y) => y.dernierVu - x.dernierVu).map((x) => `<div class="ligne"><span class="point" style="background:${couleurSnr(x.snr)}"></span><span class="titre">${SRC[x.source] || x.source}<small>SNR ${fmt(x.snr, 1, ' dB')}${x.rssi != null ? ' · RSSI ' + fmt(x.rssi, 0, ' dBm') : ''} · ${x.nb} observation${x.nb > 1 ? 's' : ''} · ${ilYa(x.dernierVu)}</small></span></div>`).join('')
+      ? l.sort((x, y) => y.dernierVu - x.dernierVu).map((x) => `<div class="ligne"><span class="point" style="background:${x.suspect ? COULEUR_SUSPECT : couleurSnr(x.snr)}"></span><span class="titre">${SRC[x.source] || x.source}${x.suspect ? ' <b style="color:' + COULEUR_SUSPECT + '">⚠ invraisemblable</b>' : ''}<small>SNR ${fmt(x.snr, 1, ' dB')}${x.rssi != null ? ' · RSSI ' + fmt(x.rssi, 0, ' dBm') : ''} · ${x.nb} observation${x.nb > 1 ? 's' : ''} · ${ilYa(x.dernierVu)}</small></span></div>`).join('')
       : '<div class="vide">Jamais observé dans ce sens (le nœud ne rapporte peut-être pas ce qu’il entend : module Voisinage désactivé, pas de MQTT).</div>');
   };
   const d = distanceKm(na, nb);
+  const suspecte = [...sens(na.num, nb.num), ...sens(nb.num, na.num)].some((x) => x.suspect);
   $('#fiche-contenu').innerHTML = `<h2>Liaison</h2>
     <div class="ident"><a href="#" data-ouvrir="${a}">${esc(nomNoeud(a))}</a> ↔ <a href="#" data-ouvrir="${b}">${esc(nomNoeud(b))}</a>${d != null ? ' · ' + fmt(d, 1, ' km') : ''}</div>
+    ${suspecte ? `<p class="note" style="color:${COULEUR_SUSPECT}">⚠ Liaison invraisemblable : distance bien supérieure à la portée plausible du preset radio local. Probablement un pont MQTT distant qui réémet localement en LoRa un paquet reçu depuis un réseau lointain, plutôt qu’une vraie réception radio directe.</p>` : ''}
     ${bloc(na, nb)}${bloc(nb, na)}
     <div class="actions-prop"><button class="principal" id="liaison-profil">⛰️ Profil de relief et bilan de liaison</button><button data-ouvrir="${a}">Fiche ${esc(nomNoeud(a))}</button><button data-ouvrir="${b}">Fiche ${esc(nomNoeud(b))}</button></div>
     ${!(na.infrastructure || na.passerelle) || !(nb.infrastructure || nb.passerelle) ? '<p class="note">Un des deux nœuds est un client : il n’apparaît que si la catégorie « Clients » est affichée dans la légende.</p>' : ''}`;
@@ -4263,6 +4254,9 @@ function fichePartager() {
     <div id="liste-federation"><div class="vide">Chargement…</div></div>
     <form id="f-federation" class="parametres compact"><label>Adresse de la carte voisine <input name="url" placeholder="https://carte-42.exemple.fr" required></label><label>Nom (facultatif) <input name="nom" placeholder="Loire"></label><button type="submit" class="principal">Ajouter</button></form>
     <p class="erreur" id="federation-retour"></p>
+    <h3>Flux RSS/Atom</h3>
+    <p class="note">Pour qu’une mairie, un PC de crise ou un radioclub suive l’activité du réseau sans compte, dans son lecteur de flux habituel. Rien n’est publié tant qu’il n’est pas activé ci-dessous, et vous choisissez ce qu’il contient : mêmes règles de confidentialité que la carte publique (positions arrondies, jamais un canal restreint, jamais les alertes de secteur ou d’équipe).</p>
+    <div id="flux-reglages"><div class="vide">Chargement…</div></div>
     <h3>Mur des donateurs</h3>
     <p class="note">Affiche sur la carte ceux qui ont soutenu le projet : dons à une association (HelloAsso) et parrainages GitHub Sponsors. Deux sources indépendantes, chacune activable séparément ; les liens « Faire un don » affichés viennent de ces réglages. HelloAsso ne dit pas si un donateur a accepté d’être montré publiquement : un don HelloAsso n’apparaît donc que si vous ajoutez vous-même l’entrée ci-dessous, après son accord.</p>
     <div id="donateurs-reglages"><div class="vide">Chargement…</div></div>` : ''}
@@ -4276,7 +4270,44 @@ function fichePartager() {
       try { const r = await postJson('/api/federation/partenaires', { url: f.url.value.trim(), nom: f.nom.value.trim() }); $('#federation-retour').textContent = r.erreur ? `Ajoutée, mais injoignable pour l’instant : ${r.erreur}` : `✔ Ajoutée : ${r.relais} relais récupérés.`; f.reset(); rendreFederationAdmin(); chargerFederation(); } catch (err) { $('#federation-retour').textContent = err.message; }
     };
     rendreDonateursAdmin();
+    rendreFluxAdmin();
   }
+}
+
+// ---- Flux RSS/Atom : réglages (administrateur) --------------------------------------------------------
+async function rendreFluxAdmin() {
+  const z = $('#flux-reglages');
+  if (!z) return;
+  let r;
+  try { r = await api('/api/flux/reglages'); } catch (e) { z.innerHTML = `<div class="vide">${esc(e.message)}</div>`; return; }
+  const lienFlux = location.origin + '/flux.atom';
+  const canal = (nom) => `<label class="case"><input type="checkbox" class="flux-canal" value="${esc(nom)}" ${r.canaux.includes(nom) ? 'checked' : ''}> ${esc(nom)}</label>`;
+  z.innerHTML = `<div class="parametres compact">
+      <label class="case ligne-entiere"><input type="checkbox" id="flux-actif" ${r.actif ? 'checked' : ''}> Publier le flux (adresse ci-dessous une fois activé)</label>
+      <label>Titre du flux (facultatif) <input id="flux-titre" maxlength="200" value="${esc(r.titre)}" placeholder="${esc('Carte live · Réseau Meshtastic')}"></label>
+      <label>Nombre d’entrées conservées <input id="flux-limite" type="number" min="1" max="100" value="${r.limite}"></label>
+      <label class="case ligne-entiere"><input type="checkbox" id="flux-noeuds" ${r.nouveauxNoeuds ? 'checked' : ''}> Nouveaux nœuds vus (nom, rôle, position arrondie comme sur la carte publique)</label>
+      <label class="case ligne-entiere"><input type="checkbox" id="flux-alertes" ${r.alertes ? 'checked' : ''}> Alertes publiques (vigilance météo, feux de forêt… jamais les alertes de secteur, d’équipe ou de mode urgence)</label>
+    </div>
+    <p class="note">Messages d’un canal, seulement s’il est déjà à la clé par défaut (« public ») — jamais un canal secondaire chiffré avec sa propre clé :</p>
+    <div class="parametres compact">${(r.canauxDisponibles || []).map(canal).join('') || '<p class="note">Aucun canal public (clé par défaut) pour l’instant.</p>'}</div>
+    ${r.actif ? `<div class="ligne sans-pastille"><span class="titre">${esc(lienFlux)}<small>à coller dans un lecteur de flux (Thunderbird, Feedly…)</small></span><span class="meta"><button class="mini" data-copier="${esc(lienFlux)}">Copier</button></span></div>` : ''}
+    <div class="actions-prop"><button type="button" class="mini principal" id="flux-reglages-ok">Enregistrer</button></div>
+    <p class="erreur" id="flux-retour"></p>`;
+  $('#flux-reglages-ok').onclick = async () => {
+    try {
+      await postJson('/api/flux/reglages', {
+        actif: $('#flux-actif').checked,
+        titre: $('#flux-titre').value.trim(),
+        limite: Number($('#flux-limite').value) || 50,
+        nouveauxNoeuds: $('#flux-noeuds').checked,
+        alertes: $('#flux-alertes').checked,
+        canaux: [...z.querySelectorAll('.flux-canal:checked')].map((c) => c.value),
+      });
+      rendreFluxAdmin();
+      annonce('✔ Réglages du flux enregistrés.', 'info');
+    } catch (e) { $('#flux-retour').textContent = e.message; }
+  };
 }
 
 // ---- Mur des donateurs : réglages (administrateur) ----------------------------------------------------
