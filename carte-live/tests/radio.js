@@ -1106,7 +1106,7 @@ test('Cache du relief : espace occupé, purge par ancienneté, zone verrouillée
     assert.equal(r.octetsLiberes, 3250);
     assert.ok(!fs.existsSync(path.join(dossier, 'mnt-07.bin')) && !fs.existsSync(path.join(dossier, 'mnt-07.json.bak')));
     assert.ok(fs.existsSync(path.join(dossier, 'mnt.bin')) && fs.existsSync(path.join(dossier, 'autre.bin')));
-    assert.ok(journalLignes.some((l) => /purge du relief par essai/.test(l)));
+    assert.ok(journalLignes.some((l) => /relief purge by essai/.test(l)));
     // Tout purger : la zone ouverte à l'instant et la zone en préparation restent, le relief mondial aussi
     r = await c.purger({ tout: true }, 'essai');
     assert.deepEqual(r.supprimees, ['MN45E003']);
