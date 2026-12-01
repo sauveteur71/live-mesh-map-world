@@ -2,6 +2,15 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.25.0
+
+### 🗺️ Bridging alert sectors with Meshtastic/MeshCore waypoints
+- Alert sectors (field-team geofencing) and waypoints (map reports) stayed two separate tools: the Meshtastic `Waypoint` protobuf carries neither a radius nor an outline, only a position.
+- **🗺️ Create a sector**, on a report's card (administrator): pre-fills a sector on that point — a **polygon** if the report is an area drawn on this map, otherwise a **circle** (radius to type in, since a waypoint carries none). You still pick the team or nodes to follow.
+- **📡 Publish as a waypoint**, on a sector's card (administrator): sends it as an area report (same form as "Report an event"). A circle sector is approximated by a 24-sided polygon (the exact radius stays written in the text); a sister map that receives it can in turn make it a sector.
+- No duplicated entry/exit detection logic: both buttons only pre-fill the existing forms (sector, report).
+- See the wiki, *Alert sectors and emergency mode* page.
+
 ## 1.24.0
 
 ### 🆘 Resilience and community support: beacon messages, priority alerts, node autonomy badge
