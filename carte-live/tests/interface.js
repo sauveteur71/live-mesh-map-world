@@ -157,7 +157,7 @@ async function essaiCarteFrancais(contexte) {
   // --- Non-régression : bugs signalés le 15/11 ---
   // 1. « Alertes météo » : la fiche s'affiche même sans choix de canaux mémorisé (et ne garde pas l'ancienne fiche)
   const ao = await page.evaluate(async () => {
-    try { localStorage.removeItem('gaulix_canaux_envoi'); } catch { /* */ }
+    try { localStorage.removeItem('carte_live_canaux_envoi'); } catch { /* */ }
     $('#fiche-contenu').innerHTML = '<div id="ancienne-fiche">fiche d’un nœud supprimé</div>';
     ao.info = await fetch('/api/alertes-officielles').then((x) => x.json());
     let err = null; try { ficheAlertesOff(); } catch (e) { err = e.message; }
@@ -242,7 +242,7 @@ async function textesVisibles(page, selecteur) {
 async function essaiAnglais(contexte) {
   console.log('Carte en anglais');
   const { page, erreurs } = await ouvrir(contexte, '/');
-  await page.evaluate(() => { localStorage.setItem('gaulix_langue', 'en'); });
+  await page.evaluate(() => { localStorage.setItem('carte_live_langue', 'en'); });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
   if ((await page.evaluate(() => document.documentElement.lang)) === 'en') ok('interface passée en anglais'); else ko('la langue anglaise ne s’applique pas');
@@ -260,7 +260,7 @@ async function essaiAnglais(contexte) {
   else ok('aucun reste de français dans les onglets');
   await capture(page, 'carte-en');
   bilanErreurs(erreurs, 'carte en anglais');
-  await page.evaluate(() => { localStorage.setItem('gaulix_langue', 'fr'); });
+  await page.evaluate(() => { localStorage.setItem('carte_live_langue', 'fr'); });
   await page.close();
 }
 
@@ -287,7 +287,7 @@ async function essaiConsultation(contexte) {
 async function essaiDemoVisiteur(navig) {
   console.log('Démonstration (visiteur sans compte)');
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/?consultation');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   const r = await page.evaluate(async () => {
@@ -358,7 +358,7 @@ async function essaiRejoindre(navig, cookie) {
   const da = await annuaire.json().catch(() => ({}));
   if (annuaire.ok && annuaire.headers.get('access-control-allow-origin') === '*' && da.format === 'carte-live-rejoindre' && da.lienCanal === lien) ok('annuaire public des canaux : format, CORS et lien corrects'); else ko('annuaire public des canaux : réponse inattendue ' + JSON.stringify(da));
   const contexte = await navig.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' });
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/rejoindre');
   await page.waitForSelector('.canal .qr svg', { timeout: 10000 }).catch(() => {});
   const r = await page.evaluate(() => ({ texte: document.querySelector('main').textContent, qr: document.querySelectorAll('.qr svg').length, lien: (document.querySelector('a.bouton.principal') || {}).href, large: document.documentElement.scrollWidth > innerWidth + 1 }));
@@ -370,7 +370,7 @@ async function essaiRejoindre(navig, cookie) {
   // Réseau MeshCore seul : lien du canal et limite de sauts vides → pas de partie Meshtastic
   await fetch(BASE + '/api/rejoindre/reglages', { method: 'POST', headers: entetes, body: JSON.stringify({ lienCanal: '', limiteSauts: '' }) });
   const ctx2 = await navig.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' }); // nouveau contexte : /api/rejoindre est gardé 60 s en cache
-  await ctx2.addInitScript(() => { try { localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctx2.addInitScript(() => { try { localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const seul = await ouvrir(ctx2, '/rejoindre');
   await seul.page.waitForSelector('footer', { timeout: 10000 }).catch(() => {});
   const t2 = await seul.page.evaluate(() => document.querySelector('main').textContent);
@@ -387,7 +387,7 @@ async function essaiAutresPresets(navig, cookie) {
   console.log('Nœuds à inviter et écoute UDP');
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   const t = await page.evaluate(async () => { await ficheAutresPresets(); return document.querySelector('#fiche-contenu').textContent; });
@@ -406,7 +406,7 @@ async function essaiRegistreEtExports(navig, cookie) {
   console.log('Registre des relais, calculette des pertes, export KML');
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   const t = await page.evaluate(async () => { await ficheRegistreRelais(); return document.querySelector('#fiche-contenu').textContent; });
@@ -436,7 +436,7 @@ async function essaiAdministrationALaDemande(navig, cookie) {
   console.log('Écrans d’administration chargés à la demande');
   // Visiteur : le fichier d'administration n'est pas téléchargé
   const ctxV = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
-  await ctxV.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctxV.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const pv = await ctxV.newPage();
   let charge = false;
   pv.on('request', (r) => { if (/\/administration\.js/.test(r.url())) charge = true; });
@@ -447,7 +447,7 @@ async function essaiAdministrationALaDemande(navig, cookie) {
   // Administrateur : chaque écran s'ouvre par son relais, sans erreur
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   const essais = [
@@ -498,7 +498,7 @@ async function essaiAdministrationALaDemande(navig, cookie) {
 async function essaiVue3D(navig) {
   console.log('Vue 3D du réseau');
   const contexte = await navig.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-GB' });
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_langue', 'en'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_langue', 'en'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/relief3d.html');
   await page.waitForTimeout(2000);
   const v = await page.evaluate(() => ({ h1: document.querySelector('h1').textContent, carte: !!window.carte3d && !!document.querySelector('#carte3d canvas'), legende: document.querySelector('#legende').textContent }));
@@ -560,7 +560,7 @@ async function essaiMotDePasseOublie(navig, cookie) {
   const encore = await appel('POST', '/api/mot-de-passe/reinitialiser', { jeton, nouveau: 'Autre-mdp-2026!' }, SANS);
   const ancien = await appel('POST', '/api/connexion', { identifiant: 'oubli-mail', motDePasse: 'Ancien-mdp-2026' }, SANS);
   const nouveau = await appel('POST', '/api/connexion', { identifiant: 'oubli-mail', motDePasse: 'Nouveau-mdp-2026' }, SANS);
-  if (court.statut === 400 && bon.statut === 200 && bon.j.connecte && /gaulix_session=/.test(bon.cookie || '') && encore.statut === 400 && ancien.statut === 401 && nouveau.statut === 200) ok('mot de passe oublié : nouveau mot de passe par le lien, lien à usage unique, ancien refusé'); else ko('réinitialisation : ' + JSON.stringify({ court: court.statut, bon: bon.j, encore: encore.statut, ancien: ancien.statut, nouveau: nouveau.statut }));
+  if (court.statut === 400 && bon.statut === 200 && bon.j.connecte && /carte_live_session=/.test(bon.cookie || '') && encore.statut === 400 && ancien.statut === 401 && nouveau.statut === 200) ok('mot de passe oublié : nouveau mot de passe par le lien, lien à usage unique, ancien refusé'); else ko('réinitialisation : ' + JSON.stringify({ court: court.statut, bon: bon.j, encore: encore.statut, ancien: ancien.statut, nouveau: nouveau.statut }));
   // Sans e-mail : demande signalée aux administrateurs, qui créent le lien
   await appel('POST', '/api/mot-de-passe/oubli', { identifiant: 'oubli-admin' }, SANS);
   const liste = (await appel('GET', '/api/comptes')).j;
@@ -571,7 +571,7 @@ async function essaiMotDePasseOublie(navig, cookie) {
   if (vu.reinitDemande && lien.jeton && parAdmin.statut === 200 && !apres.reinitDemande && fs.readdirSync(dossier).length === 1) ok('mot de passe oublié sans e-mail : demande visible des administrateurs, lien créé par l’administrateur'); else ko('oubli sans e-mail : ' + JSON.stringify({ demande: vu.reinitDemande, lien: !!lien.jeton, parAdmin: parAdmin.j, apres: apres.reinitDemande }));
   // Interface : lien « Mot de passe oublié ? » et page du lien reçu
   const ctx = await navig.newContext({ viewport: { width: 1200, height: 850 }, locale: 'fr-FR' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page } = await ouvrir(ctx, '/');
   await page.waitForTimeout(1200);
   await page.click('#btn-admin');
@@ -603,6 +603,50 @@ async function essaiMotDePasseOublie(navig, cookie) {
   for (const id of [a1.id, a2.id, f1.j.id]) await appel('DELETE', '/api/comptes/' + id);
 }
 
+// Migration du renommage « gaulix » -> « carte_live » : un visiteur déjà passé par une version précédente garde
+// d'anciennes clés localStorage et un cookie de session à l'ancien nom. Vérifie que localStorage.js (migration
+// centralisée dans langue.js) les reprend silencieusement une seule fois, sans écraser une clé déjà migrée, et
+// que le serveur accepte encore un cookie « gaulix_session » en attendant son expiration naturelle.
+async function essaiMigrationGaulix(navig, cookie) {
+  console.log('Migration des anciennes clés « gaulix » (localStorage et cookie de session)');
+  const contexte = await navig.newContext();
+  // Avant même le premier script de la page : anciennes clés simples, clé à suffixe variable (brouillon de
+  // message), et une clé déjà « migrée » au préalable (ne doit pas être écrasée par l'ancienne valeur).
+  await contexte.addInitScript(() => {
+    try {
+      localStorage.setItem('gaulix_visite', 'true');
+      localStorage.setItem('gaulix_langue', 'en');
+      localStorage.setItem('gaulix_l_essai', '42'); // clé à suffixe variable (ex. largeur de colonne)
+      localStorage.setItem('carte_live_theme_clair', '"deja-migre"'); // nouvelle clé déjà présente
+      localStorage.setItem('gaulix_theme_clair', '"ancienne-valeur-ne-doit-pas-ecraser"');
+    } catch { /* ignoré */ }
+  });
+  const page = await contexte.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(500);
+  const apres = await page.evaluate(() => {
+    const cles = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); cles[k] = localStorage.getItem(k); }
+    return cles;
+  });
+  const aucuneAncienne = !Object.keys(apres).some((k) => k.startsWith('gaulix_'));
+  if (aucuneAncienne && apres.carte_live_visite === 'true' && apres.carte_live_langue === 'en' && apres.carte_live_l_essai === '42' && apres.carte_live_theme_clair === '"deja-migre"') {
+    ok('localStorage : anciennes clés « gaulix_… » migrées une fois vers « carte_live_… », suffixe variable inclus, sans écraser une migration déjà faite');
+  } else ko('migration localStorage : ' + JSON.stringify(apres));
+  await contexte.close();
+
+  // Cookie : un visiteur resté sur l'ancien nom (cookie posé « à la main », comme le ferait un vieux cookie non
+  // expiré) doit encore être reconnu comme connecté, et la déconnexion doit effacer les deux noms de cookie.
+  const H = { Cookie: `gaulix_session=${cookie.value}` };
+  const r = await fetch(BASE + '/api/comptes', { headers: H });
+  if (r.status === 200) ok('cookie de session : un ancien cookie « gaulix_session » est encore accepté'); else ko('ancien cookie de session refusé : ' + r.status);
+  const d = await fetch(BASE + '/api/deconnexion', { method: 'POST', headers: H });
+  // getSetCookie() (Node 18+) renvoie chaque en-tête Set-Cookie séparément ; get() les aurait fusionnés en un
+  // seul texte et aurait caché l'un des deux noms de cookie.
+  const texte = (typeof d.headers.getSetCookie === 'function' ? d.headers.getSetCookie() : [d.headers.get('set-cookie') || '']).join(' | ');
+  if (/carte_live_session=;.*Max-Age=0/.test(texte) && /gaulix_session=;.*Max-Age=0/.test(texte)) ok('déconnexion : les deux noms de cookie (nouveau et ancien) sont effacés'); else ko('déconnexion : cookies effacés inattendus : ' + texte);
+}
+
 async function essaiFrequentation(navig, cookie) {
   console.log('Fréquentation (visiteurs, pays, provenance)');
   const H = { Cookie: `${cookie.name}=${cookie.value}` };
@@ -621,7 +665,7 @@ async function essaiFrequentation(navig, cookie) {
   else ko('fréquentation : ' + JSON.stringify({ pages: f.pages, avant: avant.pages, fb, lan, v: [avant.aujourdhui, f.aujourdhui], anonyme: anonyme.status }));
   const ctx = await navig.newContext({ viewport: { width: 1366, height: 800 }, locale: 'fr-FR' });
   await ctx.addCookies([cookie]);
-  await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page: pg, erreurs } = await ouvrir(ctx, '/');
   await pg.waitForTimeout(800);
   const e = await pg.evaluate(async () => { await ouvrirDlg('frequentation'); await new Promise((r) => setTimeout(r, 1200)); const z = document.querySelector('#pan-frequentation'); return { cartes: z.querySelectorAll('.carte-freq').length, colonnes: z.querySelectorAll('.colonne-freq').length, fb: /facebook\.com/.test(z.textContent), lan: /Réseau local/.test(z.textContent), deborde: document.querySelector('#dlg-gestion').scrollWidth - document.querySelector('#dlg-gestion').clientWidth }; });
@@ -708,7 +752,7 @@ async function essaiPasserelleMembre(navig, cookie) {
   const ctx = await navig.newContext({ viewport: { width: 1366, height: 860 }, locale: 'fr-FR' });
   const [n, v] = cookieP.split('=');
   await ctx.addCookies([{ name: n, value: v, domain: '127.0.0.1', path: '/' }]);
-  await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(ctx, '/');
   await page.waitForTimeout(800);
   const e1 = await page.evaluate(async (hote) => {
@@ -798,7 +842,7 @@ async function essaiUsbAuto(navig, cookie) {
   console.log('Modules USB de ce PC reliés tout seuls (simulés)');
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   await contexte.addInitScript(simulerUsb);
   const { page, erreurs } = await ouvrir(contexte, '/');
   const attendre = async (f, ms = 15000) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (await page.evaluate(f)) return true; await page.waitForTimeout(300); } return false; };
@@ -819,7 +863,7 @@ async function essaiUsbAuto(navig, cookie) {
 async function essaiEcran150(navig) {
   console.log('Ordinateur à 150 % (1280 × 620)');
   const contexte = await navig.newContext({ viewport: { width: 1280, height: 620 }, locale: 'fr-FR' });
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const v = document.querySelector('.marque .version'); if (v) v.textContent = 'v2.22.0 · v2.22.1 disponible'; });
   await page.waitForTimeout(400);
@@ -838,7 +882,7 @@ async function essaiEcran150(navig) {
 async function essaiTelephone(navig) {
   console.log('Téléphone (portrait)');
   const contexte = await navig.newContext({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   // Badge « vX disponible » sur une 2e ligne : la barre grandit, la recherche et le bouton ◎ doivent rester dessous
@@ -901,7 +945,7 @@ async function essaiRechercheMessages(navig, cookie) {
   for (const [nom, vue] of [['ordinateur', { width: 1400, height: 900 }], ['téléphone', { width: 390, height: 844 }]]) {
     const contexte = await navig.newContext({ viewport: vue, locale: 'fr-FR', hasTouch: nom === 'téléphone', isMobile: nom === 'téléphone' });
     await contexte.addCookies([cookie]);
-    await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); localStorage.removeItem('filtreMessages'); } catch { /* */ } });
+    await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); localStorage.removeItem('filtreMessages'); } catch { /* */ } });
     const { page, erreurs } = await ouvrir(contexte, '/');
     await page.evaluate(() => allerGroupe('messages'));
     await page.waitForTimeout(500);
@@ -940,7 +984,7 @@ async function essaiUrgenceEtSecteurs(navig, cookie) {
   const appel = async (m, url, b, h = H) => { const r = await fetch(BASE + url, { method: m, headers: h, body: b ? JSON.stringify(b) : undefined }); return { statut: r.status, j: await r.json().catch(() => ({})) }; };
   const ctx = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await ctx.addCookies([cookie]);
-  await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(ctx, '/');
   // Secteur : polygone dessiné sur la carte puis créé
   await page.evaluate(() => ficheSecteurs()); await page.waitForTimeout(1200);
@@ -1009,7 +1053,7 @@ async function essaiPartager(navig, cookie) {
   console.log('Panneau « Carte publique et exports » (téléphone, administrateur)');
   const contexte = await navig.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await page.evaluate(() => fichePartager());
@@ -1064,7 +1108,7 @@ async function essaiDonateurs(navig, cookie) {
   const CARTE = ['.barre', '.outils', '.recherche-lieu', '.panneau', '.legende', '.leaflet-control', '.deplier', '.bandeau-urgence', '.bandeau-crise'];
   for (const [nom, vue, mobile] of [['ordinateur', { width: 1400, height: 900 }, false], ['téléphone', { width: 390, height: 844 }, true], ['tablette', { width: 1024, height: 700 }, false]]) {
     const ctx = await navig.newContext({ viewport: vue, locale: 'fr-FR', isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
-    await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
     const { page, erreurs } = await ouvrir(ctx, '/');
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
     await attendre(page);
@@ -1082,7 +1126,7 @@ async function essaiDonateurs(navig, cookie) {
     await capture(page, 'donateurs-' + nom.normalize('NFD').replace(/[^a-z]/g, ''));
     if (nom === 'téléphone') {
       await page.click('#bandeau-donateurs .fermer-bandeau');
-      const ferme = await page.evaluate(() => ({ parti: !document.getElementById('bandeau-donateurs'), memo: localStorage.getItem('gaulix_donateurs_masque') }));
+      const ferme = await page.evaluate(() => ({ parti: !document.getElementById('bandeau-donateurs'), memo: localStorage.getItem('carte_live_donateurs_masque') }));
       if (ferme.parti && ferme.memo === '1') ok('téléphone : croix = bandeau fermé et mémorisé'); else ko('téléphone : croix ' + JSON.stringify(ferme));
     }
     bilanErreurs(erreurs, 'donateurs (' + nom + ')');
@@ -1131,7 +1175,7 @@ async function essaiTopologieFiche(navig) {
   lien.run(0x7a000002, 0x7a000004, 'rf', 2, 2, h, h);
   db.close();
   const contexte = await navig.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/topologie.html');
   await page.waitForFunction(() => document.querySelectorAll('#vue-analyse [data-fiche]').length > 0, null, { timeout: 15000 }).catch(() => {});
   const nb = await page.locator('#vue-analyse [data-fiche]').count();
@@ -1167,7 +1211,7 @@ async function essaiRapportArchives(navig, cookie) {
   for (const nom of ['rapport-2026-11-09.html', 'rapport-2026-11-16.html']) fs2.writeFileSync(path.join(dossier, nom), '<!doctype html><title>Essai</title><p>Rapport d’essai</p>');
   const contexte = await navig.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(contexte, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await page.evaluate(() => { const b = document.querySelector('#outil-rapport'); if (b) b.click(); });
@@ -1266,7 +1310,7 @@ async function essaiRegistreAvance(navig, cookie) {
   // ---- Interface, administrateur, ordinateur
   const ctx = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await ctx.addCookies([cookie]);
-  await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const { page, erreurs } = await ouvrir(ctx, '/');
   await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   const lignes = () => page.locator('#reg-corps tr[data-num]').count();
@@ -1495,7 +1539,7 @@ async function essaiRegistreAvance(navig, cookie) {
   // Téléphone : les filtres et la barre groupée tiennent dans l'écran
   const ctxTel = await navig.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await ctxTel.addCookies([cookie]);
-  await ctxTel.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctxTel.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const tel = await ouvrir(ctxTel, '/');
   await tel.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await tel.page.waitForFunction((num) => typeof etat !== 'undefined' && etat.noeuds && etat.noeuds.has(num), MEZ, { timeout: 20000 });
@@ -1520,7 +1564,7 @@ async function essaiRegistreAvance(navig, cookie) {
   const [cn, cv] = brut.split('=');
   const ctxG = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await ctxG.addCookies([{ name: cn, value: cv, domain: '127.0.0.1', path: '/' }]);
-  await ctxG.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await ctxG.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   const g = await ouvrir(ctxG, '/');
   await g.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await g.page.waitForFunction((num) => typeof etat !== 'undefined' && etat.noeuds && etat.noeuds.has(num), MEZ, { timeout: 20000 });
@@ -1555,7 +1599,7 @@ async function essaiRegistreAvance(navig, cookie) {
   // Anglais : les écrans du registre et des départements sont traduits (pas de reste de français)
   const ctxEn = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'en-GB' });
   await ctxEn.addCookies([cookie]);
-  await ctxEn.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'en'); } catch { /* */ } });
+  await ctxEn.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'en'); } catch { /* */ } });
   const en = await ouvrir(ctxEn, '/');
   await en.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   await en.page.waitForFunction((num) => typeof etat !== 'undefined' && etat.noeuds && etat.noeuds.has(num), MEZ, { timeout: 20000 });
@@ -1590,7 +1634,7 @@ async function essaiBoutonsOutils(navig, cookie) {
   console.log('Menu Outils : chaque bouton garde son action (contexte non sécurisé)');
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
-  await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
   // Carte en http:// hors de ce PC : ni Web Serial ni Web Bluetooth, et isSecureContext faux
   await contexte.addInitScript(() => {
     delete Navigator.prototype.serial;
@@ -1673,10 +1717,10 @@ async function essaiBoutonsOutils(navig, cookie) {
   await page.evaluate(() => { const m = document.querySelector('.menu-outils'); if (m) m.open = true; document.querySelector('#outil-theme').click(); });
 
   // 6. Une clé parasite déjà enregistrée par une ancienne version est purgée, les choix légitimes gardés
-  await page.evaluate(() => localStorage.setItem('gaulix_couches', JSON.stringify({ rf: false, aprs: true, undefined: true })));
+  await page.evaluate(() => localStorage.setItem('carte_live_couches', JSON.stringify({ rf: false, aprs: true, undefined: true })));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
-  const apres = await page.evaluate(() => ({ ls: JSON.parse(localStorage.getItem('gaulix_couches') || '{}'), rf: etat.couches.rf, aprs: etat.couches.aprs }));
+  const apres = await page.evaluate(() => ({ ls: JSON.parse(localStorage.getItem('carte_live_couches') || '{}'), rf: etat.couches.rf, aprs: etat.couches.aprs }));
   if (!('undefined' in apres.ls) && apres.rf === false && apres.aprs === true) ok('couches mémorisées : clé parasite purgée, choix légitimes gardés (rf, aprs)');
   else ko('purge des couches mémorisées : ' + JSON.stringify(apres));
 
@@ -1692,7 +1736,7 @@ async function essaiFenetres(navig, cookie) {
   const prep = async (vue) => {
     const ctx = await navig.newContext({ viewport: vue, locale: 'fr-FR', isMobile: vue.width < 500, hasTouch: vue.width < 500, deviceScaleFactor: vue.width < 500 ? 2 : 1 });
     await ctx.addCookies([cookie]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
     const r = await ouvrir(ctx, '/');
     await r.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
     return { ctx, ...r };
@@ -1727,7 +1771,7 @@ async function essaiFenetres(navig, cookie) {
     await page.click('#dlg-fonctions .elargir');
     await page.waitForTimeout(300);
     const m2 = await mesurer(page);
-    const garde = await page.evaluate(() => localStorage.getItem('gaulix_fenetres_larges'));
+    const garde = await page.evaluate(() => localStorage.getItem('carte_live_fenetres_larges'));
     if (m2.largeur > m.largeur && m2.largeur <= 1800) ok(`⤢ élargit la fenêtre (${m.largeur} → ${m2.largeur} px) sans dépasser 1800 px`);
     else ko(`⤢ : largeur ${m.largeur} → ${m2.largeur} px`);
     if (garde === 'true') ok('largeur élargie gardée pour la prochaine visite'); else ko('largeur élargie non mémorisée : ' + garde);
@@ -1836,7 +1880,7 @@ async function essaiPagesPubliques(navig) {
   for (const [url, nom, attendu] of [['/publique.html', 'carte publique', '#carte .leaflet-pane, .leaflet-pane'], ['/topologie.html', 'graphe des liens', 'svg, canvas']]) {
     console.log(nom[0].toUpperCase() + nom.slice(1) + ' (visiteur)');
     const contexte = await navig.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
-    await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); } catch { /* */ } });
+    await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); } catch { /* */ } });
     const { page, erreurs } = await ouvrir(contexte, url);
     if (await page.locator(attendu).count()) ok(`${nom} affichée`); else ko(`${nom} : contenu absent`);
     if (url === '/publique.html') { const h = await page.getAttribute('#lien-explorer', 'href').catch(() => null); if (h && h.startsWith('/?consultation&vue=')) ok('carte publique : lien « Explorer en détail »'); else ko('carte publique : lien d’exploration ' + h); }
@@ -1859,7 +1903,7 @@ async function essaiZoneMonde(navig, cookie) {
   {
     const ctx = await navig.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
     await ctx.addCookies([cookie]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); localStorage.setItem('gaulix_zone', 'r84'); } catch { /* */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); localStorage.setItem('carte_live_zone', 'r84'); } catch { /* */ } });
     const { page, erreurs } = await ouvrir(ctx, '/');
     const fr = await page.evaluate(() => { const b = document.querySelector('#sel-zone'); return { valeur: b.value, france: b.querySelector('option[value="france"]').textContent, regions: b.querySelectorAll('optgroup option').length }; });
     if (fr.valeur === 'r84' && fr.france === 'France' && fr.regions === 13) ok('département français : région retenue, option « France » et 13 régions');
@@ -1896,7 +1940,7 @@ async function essaiZoneMonde(navig, cookie) {
     for (const [langue, tout] of [['fr', 'Toute la carte'], ['en', 'Whole map']]) {
       const ctx = await navig.newContext({ viewport: { width: 1280, height: 800 }, locale: langue === 'fr' ? 'fr-FR' : 'en-GB' });
       await ctx.addCookies([cookieM]);
-      await ctx.addInitScript((l) => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', l); if (!sessionStorage.getItem('essai_zone')) { localStorage.setItem('gaulix_zone', 'r84'); localStorage.setItem('publique_zone', 'r84'); sessionStorage.setItem('essai_zone', '1'); } } catch { /* */ } }, langue);
+      await ctx.addInitScript((l) => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', l); if (!sessionStorage.getItem('essai_zone')) { localStorage.setItem('carte_live_zone', 'r84'); localStorage.setItem('publique_zone', 'r84'); sessionStorage.setItem('essai_zone', '1'); } } catch { /* */ } }, langue);
       const page = await ctx.newPage();
       const erreurs = [];
       page.on('pageerror', (e) => erreurs.push('JS : ' + e.message));
@@ -1905,7 +1949,7 @@ async function essaiZoneMonde(navig, cookie) {
       await page.waitForTimeout(2500);
       const s = await page.evaluate(() => {
         const b = document.querySelector('#sel-zone');
-        return { valeur: b.value, memo: localStorage.getItem('gaulix_zone'), groupes: b.querySelectorAll('optgroup').length, textes: [...b.options].filter((o) => !o.hidden).map((o) => o.textContent), voisinsCache: b.options[1].hidden, titre: b.title };
+        return { valeur: b.value, memo: localStorage.getItem('carte_live_zone'), groupes: b.querySelectorAll('optgroup').length, textes: [...b.options].filter((o) => !o.hidden).map((o) => o.textContent), voisinsCache: b.options[1].hidden, titre: b.title };
       });
       if (s.valeur === 'dep' && s.memo === 'dep') ok(`${langue} : région française retenue → zone de la carte`); else ko(`${langue} : choix « r84 » retenu : ` + JSON.stringify(s));
       if (!s.groupes && s.voisinsCache && s.textes.length === 2 && s.textes[1] === tout && !s.textes.some((t) => /France|Auvergne|Bretagne/.test(t))) ok(`${langue} : sélecteur = zone de la carte et « ${tout} », ni France ni régions`);
@@ -1926,7 +1970,7 @@ async function essaiZoneMonde(navig, cookie) {
         });
         await page.selectOption('#sel-zone', 'france');
         await page.waitForTimeout(800);
-        const v1 = await page.evaluate(() => { const b = carte.getBounds(); return { z: carte.getZoom(), nj: b.contains([40.5, -74.5]), ny: b.contains([40.75, -73.95]), afrique: b.contains([0, 0]), memo: localStorage.getItem('gaulix_zone') }; });
+        const v1 = await page.evaluate(() => { const b = carte.getBounds(); return { z: carte.getZoom(), nj: b.contains([40.5, -74.5]), ny: b.contains([40.75, -73.95]), afrique: b.contains([0, 0]), memo: localStorage.getItem('carte_live_zone') }; });
         if (v1.nj && v1.ny && !v1.afrique && v1.z >= 7 && v1.memo === 'france') ok('toute la carte : cadrage sur les nœuds connus (0, 0 ignoré)'); else ko('toute la carte, cadrage : ' + JSON.stringify(v1));
         await capture(page, 'secteur-monde');
         // Téléphone : le sélecteur reste lisible
@@ -1987,7 +2031,7 @@ async function essaiResumeOperations(navig, cookie) {
   for (const [nom, vueFenetre, mobile] of [['ordinateur', { width: 1400, height: 900 }, false], ['téléphone', { width: 390, height: 844 }, true]]) {
     const ctx = await navig.newContext({ viewport: vueFenetre, locale: 'fr-FR', isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
     await ctx.addCookies([cookie]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
     const { page, erreurs } = await ouvrir(ctx, '/');
     const pose = await page.evaluate(async (l) => {
       document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -2047,7 +2091,7 @@ async function essaiResumeOperations(navig, cookie) {
   // Autre langue : les libellés, les unités et la mention « mesuré » sont traduits (édition monde : 16 langues)
   const ctxEn = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'en-GB' });
   await ctxEn.addCookies([cookie]);
-  await ctxEn.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'en'); } catch { /* */ } });
+  await ctxEn.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'en'); } catch { /* */ } });
   const { page: pEn, erreurs: errEn } = await ouvrir(ctxEn, '/');
   const texteEn = await pEn.evaluate(async (l) => {
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -2084,7 +2128,7 @@ async function essaiSecteursEquipes(navig, cookie) {
   const ouvrirSecteurs = async (vue, mobile) => {
     const ctx = await navig.newContext({ viewport: vue, locale: 'fr-FR', ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
     await ctx.addCookies([cookie]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
     const o = await ouvrir(ctx, '/');
     await o.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
     await o.page.evaluate(() => ficheSecteurs());
@@ -2145,7 +2189,7 @@ async function essaiSuggestionsNoeuds(navig, cookie) {
   for (const [nom, vue, mobile] of [['ordinateur', { width: 1400, height: 900 }, false], ['téléphone 390 px', { width: 390, height: 844 }, true]]) {
     const ctx = await navig.newContext({ viewport: vue, locale: 'fr-FR', ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
     await ctx.addCookies([cookie]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+    await ctx.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
     const { page, erreurs } = await ouvrir(ctx, '/');
     await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
     // Beaucoup de nœuds : on vérifie que la liste reste courte et que la frappe reste réactive
@@ -2221,7 +2265,7 @@ async function essaiSuggestionsNoeuds(navig, cookie) {
     navigateur = await chromium.launch();
     const contexte = await navigateur.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
     await contexte.addCookies([cookie]);
-    await contexte.addInitScript(() => { try { localStorage.setItem('gaulix_visite', 'true'); if (!localStorage.getItem('gaulix_langue')) localStorage.setItem('gaulix_langue', 'fr'); } catch { /* */ } });
+    await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); if (!localStorage.getItem('carte_live_langue')) localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
     await essaiCarteFrancais(contexte);
     await essaiAnglais(contexte);
     await essaiConsultation(contexte);
@@ -2234,6 +2278,7 @@ async function essaiSuggestionsNoeuds(navig, cookie) {
     await essaiProfil3D(navigateur);
     await essaiAdministrationALaDemande(navigateur, cookie);
     await essaiMotDePasseOublie(navigateur, cookie);
+    await essaiMigrationGaulix(navigateur, cookie);
     await essaiFrequentation(navigateur, cookie);
     await essaiPasserelleMembre(navigateur, cookie);
     await essaiAgentDirect(cookie);

@@ -2,6 +2,24 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.21.2
+
+### 🏷️ "Gaulix" name cleanup (follow-up): session cookie and browser-side technical keys
+- Last loose end from the earlier "Gaulix" name cleanup (1.21.1): the internal technical prefix `gaulix`
+  (never shown to anyone, but present in code) used for the session cookie, around forty `localStorage` keys
+  (displayed area, legend, sounds, draft messages, filters, chosen language, display preferences…), two
+  browser notification tags and a browser lock is now **`carte_live`** (or `carte-live`, matching each
+  identifier's existing naming style).
+- **Automatic migration, nothing breaks**: the next time the map loads after this update, every old
+  `localStorage` key already present in a visitor's browser is copied to its new name and then removed,
+  silently and only once (an already-migrated key is never overwritten). A visitor who is already logged in
+  keeps their session: the server still accepts the old `gaulix_session` cookie alongside the new
+  `carte_live_session`, until existing sessions expire or get renewed naturally (support for the old name can
+  be dropped from the code once the session cookie's lifetime, 30 days, has clearly passed since this update —
+  see the comment in `src/server.js`).
+- Nothing visible changes for users; the test suite (`tests/interface.js`) now explicitly covers this migration
+  (an old key is set then picked up, an old cookie is still accepted, and logging out clears both cookie names).
+
 ## 1.21.1
 
 ### 🏷️ Stray name cleanup
