@@ -74,7 +74,7 @@ function creerFonds({ config, departements, journal = () => {} }) {
     try {
       const cle = await derniereCarte();
       enCours.etape = `extraction (carte du ${cle.slice(6, 8)}/${cle.slice(4, 6)}/${cle.slice(0, 4)})`;
-      journal(`[Fond hors ligne] ${zone}, zoom ${z}, carte ${cle} (par ${auteur})`);
+      journal(`[Offline basemap] ${zone}, zoom ${z}, map ${cle} (by ${auteur})`);
       await new Promise((ok, ko) => {
         const args = ['extract', BASE_BUILDS + cle, tmp, `--bbox=${bbox[1]},${bbox[0]},${bbox[3]},${bbox[2]}`, `--maxzoom=${z}`];
         proc = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -99,10 +99,10 @@ function creerFonds({ config, departements, journal = () => {} }) {
       const nom = zone === 'france' ? 'France' : zone === 'region' ? `${config.departement.nom || codeCarte()} : grande région autour` : zone === 'voisins' ? `${config.departement.nom || codeCarte()} et alentours` : zone === 'departement' ? (config.departement.nom || codeCarte()) : (departements().find((x) => x.code === String(zone).toUpperCase()) || {}).nom || zone;
       meta = { zone, nom, maxzoom: z, bbox, carte: cle, date: Date.now(), tailleMo: Math.round(fs.statSync(fichier).size / 1048576) };
       ecrireSur(fMeta, JSON.stringify(meta));
-      journal(`[Fond hors ligne] prêt : ${nom}, ${meta.tailleMo} Mo`);
+      journal(`[Offline basemap] ready: ${nom}, ${meta.tailleMo} MB`);
     } catch (e) {
       enCours.erreur = e.message;
-      journal(`[Fond hors ligne] erreur : ${e.message}`);
+      journal(`[Offline basemap] error: ${e.message}`);
       try { fs.unlinkSync(tmp); } catch { /* rien */ }
       throw e;
     } finally {

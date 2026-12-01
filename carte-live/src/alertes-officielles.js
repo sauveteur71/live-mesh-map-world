@@ -92,7 +92,7 @@ function creerAlertesOfficielles({ config, journal, departementsSuivis, envoyer,
       else { try { await envoyerMc(String(canalMc), texte); envois.push({ canal: 'MeshCore ' + canalMc, statut: 'envoye' }); } catch (e) { envois.push({ canal: 'MeshCore ' + canalMc, statut: 'echec', erreur: e.message }); } }
     }
     if (!envois.length) throw new Error('Choisissez au moins un canal');
-    journal(`[Alertes] envoyé à la demande par ${par} : ${texte} → ${envois.map((e) => `${e.canal} ${e.statut === 'envoye' ? '✓' : '✗ ' + e.erreur}`).join(', ')}`);
+    journal(`[Alerts] sent on request by ${par}: ${texte} -> ${envois.map((e) => `${e.canal} ${e.statut === 'envoye' ? '✓' : '✗ ' + e.erreur}`).join(', ')}`);
     return { texte, envois };
   }
 
@@ -134,7 +134,7 @@ function creerAlertesOfficielles({ config, journal, departementsSuivis, envoyer,
           const texte = texteVigilance(a);
           a.envois = await diffuserTexte(texte);
           noterEnvoi(k, 'automatique', a.envois);
-          journal(`[Alertes] diffusé : ${texte}`);
+          journal(`[Alerts] broadcast: ${texte}`);
         }
         for (const [k, t] of Object.entries(etat.dejaDiffuse)) if (maintenant - t > 7 * 86400000) delete etat.dejaDiffuse[k];
         sauver();
@@ -142,7 +142,7 @@ function creerAlertesOfficielles({ config, journal, departementsSuivis, envoyer,
       diffuser({ genre: 'alertes-officielles' });
     } catch (e) {
       etat.erreur = e.message;
-      journal('[Alertes] vigilance Météo-France indisponible :', e.message);
+      journal('[Alerts] Météo-France vigilance unavailable:', e.message);
     }
   }
   setTimeout(lireMeteo, 20000).unref();

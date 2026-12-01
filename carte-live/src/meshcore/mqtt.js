@@ -60,7 +60,7 @@ function creerPublicateurMc(config, journal) {
         coupuresRapides++;
         if (coupuresRapides === 2) {
           stats.refus = `le broker coupe la connexion à chaque publication : le compte MQTT « ${config.mqtt.utilisateur || '(anonyme)'} » n’a sans doute pas le droit d’écrire sur ${cfg.racine}/#`;
-          journal('republication MeshCore : ' + stats.refus + ' — nouvel essai toutes les 10 min');
+          journal('MeshCore republishing: ' + stats.refus + ' — retrying every 10 min');
           client.options.reconnectPeriod = 10 * 60000;
         }
       } else if (connecteA) { coupuresRapides = 0; stats.refus = null; client.options.reconnectPeriod = 10000; }

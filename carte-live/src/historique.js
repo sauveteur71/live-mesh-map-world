@@ -59,7 +59,7 @@ function creerHistorique(db, config, sources, journal) {
       })();
       const jours = new Set([...parH.keys()].map(jourDe));
       for (const j of jours) resumerJour(j);
-      journal(`[Historique] reconstitué : ${parH.size} heures de trafic`);
+      journal(`[History] rebuilt: ${parH.size} hours of traffic`);
     } catch (e) { journal('[Historique] reconstitution impossible :', e.message); }
   }
 
@@ -69,11 +69,11 @@ function creerHistorique(db, config, sources, journal) {
     const libreMo = Math.round((libres * taille) / 1048576), totalMo = Math.round((pages * taille) / 1048576);
     if (!forcer && libres < pages * 0.25) return { compacte: false, libreMo, totalMo };
     const debut = Date.now();
-    journal(`[Historique] compactage de la base (${libreMo} Mo libres sur ${totalMo} Mo)…`);
+    journal(`[History] compacting the database (${libreMo} MB free out of ${totalMo} MB)…`);
     db.pragma('wal_checkpoint(TRUNCATE)');
     db.exec('VACUUM');
     const apresMo = Math.round((db.pragma('page_count', { simple: true }) * taille) / 1048576);
-    journal(`[Historique] base compactée en ${Math.round((Date.now() - debut) / 1000)} s : ${totalMo} → ${apresMo} Mo`);
+    journal(`[History] database compacted in ${Math.round((Date.now() - debut) / 1000)} s: ${totalMo} -> ${apresMo} MB`);
     return { compacte: true, avantMo: totalMo, apresMo, dureeS: Math.round((Date.now() - debut) / 1000) };
   }
 

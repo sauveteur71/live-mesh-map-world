@@ -45,7 +45,7 @@ function creerFederation({ config, stockage, reseau, installations, journal, ver
     return e;
   }
   async function toutRecuperer() {
-    for (const p of donnees.partenaires) { try { await recuperer(p); } catch (err) { journal('[Fédération]', err.message); } }
+    for (const p of donnees.partenaires) { try { await recuperer(p); } catch (err) { journal('[Federation]', err.message); } }
   }
   setTimeout(toutRecuperer, 20000).unref();
   setInterval(toutRecuperer, 10 * 60000).unref();

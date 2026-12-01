@@ -116,7 +116,7 @@ function creerAprs({ zone, journal = () => {}, version = '', reglages = lireRegl
   const etat = { actif: r.actif, connecte: false, serveur: `${r.hote}:${r.port}`, erreur: null, trames: 0, depuis: null, indicatif: indicatifValide(r.indicatif) };
   if (r.actif && !etat.indicatif) {
     etat.erreur = 'indicatif radioamateur requis (Réglages avancés › APRS)';
-    journal('[APRS]', 'couche APRS non démarrée : indiquer votre indicatif radioamateur (APRS_INDICATIF)');
+    journal('[APRS]', 'APRS layer not started: set your amateur radio callsign (APRS_INDICATIF)');
   }
   let filtreEnCours = null;
   let sock = null, reprise = null, arret = false, tampon = '';
@@ -141,7 +141,7 @@ function creerAprs({ zone, journal = () => {}, version = '', reglages = lireRegl
       etat.connecte = true; etat.erreur = null; etat.depuis = Date.now();
       filtreEnCours = filtre();
       sock.write(`user ${r.indicatif} pass -1 vers carte-live ${version} filter ${filtreEnCours}\r\n`);
-      journal('[APRS]', `connecté à ${etat.serveur} (lecture seule, ${filtreEnCours})`);
+      journal('[APRS]', `connected to ${etat.serveur} (read-only, ${filtreEnCours})`);
     });
     sock.on('data', (morceau) => {
       tampon += morceau;

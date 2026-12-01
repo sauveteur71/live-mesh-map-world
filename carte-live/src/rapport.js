@@ -111,7 +111,7 @@ ${mc ? section('MeshCore', `<p>${mc.repeteurs} répéteur(s) dans la zone, dont 
     ecrireSur(f, construire());
     const l = fs.readdirSync(dossier).filter((x) => /^rapport-\d{4}-\d\d-\d\d\.html$/.test(x)).sort();
     for (const x of l.slice(0, Math.max(0, l.length - 52))) { try { fs.unlinkSync(path.join(dossier, x)); } catch { /* ignoré */ } }
-    journal(`[Rapport] rapport hebdomadaire archivé (${path.basename(f)})`);
+    journal(`[Report] weekly report archived (${path.basename(f)})`);
   }
   // Chaque lundi vers 7 h (heure de Paris)
   const minuterie = setInterval(() => {

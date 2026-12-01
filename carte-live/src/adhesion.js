@@ -50,7 +50,7 @@ function creerAdhesion({ config, db, reseauMc, presetDuReseau, journal = () => {
     if (!urlValide(n.donsLien)) throw new Error('Lien des dons : adresse web attendue (https://…)');
     r = n;
     ecrireSur(fichier, JSON.stringify(r, null, 1), { mode: 0o600 });
-    journal('Page « Rejoindre le réseau » mise à jour', r.actif ? '(publiée)' : '(masquée)');
+    journal('"Join the network" page updated', r.actif ? '(published)' : '(hidden)');
     return r;
   }
 

@@ -62,7 +62,7 @@ function creerSauvegardes(dossier, db, journal) {
     // Rotation : on garde les plus récentes
     const liste = fs.readdirSync(rep).filter((x) => /^sauvegarde-\d{4}-\d{2}-\d{2}\.json$/.test(x)).sort();
     for (const x of liste.slice(0, Math.max(0, liste.length - GARDER))) { try { fs.unlinkSync(path.join(rep, x)); } catch { /* ignoré */ } }
-    journal(`[Sauvegarde] ${nom} : ${Object.keys(c.fichiers).length} fichiers de réglages, ${c.comptes.length} comptes`);
+    journal(`[Backup] ${nom}: ${Object.keys(c.fichiers).length} settings file(s), ${c.comptes.length} account(s)`);
     return { nom, fichiers: Object.keys(c.fichiers).length, comptes: c.comptes.length };
   }
 
@@ -98,7 +98,7 @@ function creerSauvegardes(dossier, db, journal) {
         n++;
       } catch (e) { rates.push(`${f} (${e.message})`); }
     }
-    if (rates.length) journal(`[Sauvegarde] non restauré${rates.length > 1 ? 's' : ''} : ${rates.join(', ')}`);
+    if (rates.length) journal(`[Backup] not restored: ${rates.join(', ')}`);
     let c = 0;
     if (Array.isArray(s.comptes) && s.comptes.length) {
       const cols = ['id', 'identifiant', 'indicatif', 'email', 'hash', 'role', 'statut', 'cree', 'derniere', 'version', 'noeuds', 'totp', 'totp_dernier'];
@@ -108,7 +108,7 @@ function creerSauvegardes(dossier, db, journal) {
         for (const x of s.comptes) { if (x && x.identifiant && x.hash) { ins.run(Object.fromEntries(cols.map((k) => [k, x[k] ?? null]))); c++; } }
       })();
     }
-    journal(`[Sauvegarde] restauration du ${s.date} : ${n} fichiers, ${c} comptes ; redémarrage`);
+    journal(`[Backup] restoring ${s.date}: ${n} file(s), ${c} account(s); restarting`);
     return { fichiers: n, comptes: c, date: s.date };
   }
 

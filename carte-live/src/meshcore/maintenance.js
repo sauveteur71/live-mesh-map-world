@@ -48,7 +48,7 @@ function creerMaintenanceMc({ config, reseauMc, adminMc, companion, journal, aud
     };
     cfgs[cle || 'nom:' + nom.toLowerCase()] = fiche;
     try { ecrireSur(fCfg, JSON.stringify(cfgs)); } catch { /* lecture seule */ }
-    journal('[MeshCore] sauvegarde du configurateur importée :', nom || cle.slice(0, 8));
+    journal('[MeshCore] configurator backup imported:', nom || cle.slice(0, 8));
     return fiche;
   }
   const configurationDe = (n) => cfgs[n.cle] || cfgs['nom:' + String(n.nom || '').toLowerCase()] || null;
@@ -131,14 +131,14 @@ function creerMaintenanceMc({ config, reseauMc, adminMc, companion, journal, aud
       nonLus: r.noeuds.filter((x) => !x.lu).map((x) => ({ cle: x.cle, nom: x.nom, erreur: x.erreur })),
     };
     sauver();
-    journal(`[MeshCore] conformité automatique : ${conf.dernier.conformes.length} conforme(s), ${conf.dernier.ecarts.length} avec écarts`);
+    journal(`[MeshCore] automatic compliance: ${conf.dernier.conformes.length} compliant, ${conf.dernier.ecarts.length} with discrepancies`);
   }
   const m = setInterval(() => {
     resumer();
     if (!conf.actif) return;
     const h = Number(new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).slice(0, 2));
     if (h !== conf.heure || Date.now() - (conf.lancee || 0) < 20 * 3600000 || !companion.etat().pret) return;
-    try { lancer(); } catch (e) { journal('[MeshCore] conformité automatique :', e.message); conf.lancee = Date.now(); sauver(); }
+    try { lancer(); } catch (e) { journal('[MeshCore] automatic compliance:', e.message); conf.lancee = Date.now(); sauver(); }
   }, 5 * 60000);
   if (m.unref) m.unref();
 

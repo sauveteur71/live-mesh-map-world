@@ -141,7 +141,7 @@ function creerDomotique({ mqtt, resume, alertes, noeuds, envoyer, journal = () =
     derniers.clear(); decouvertes.clear();
     client.publish(dispo, 'online', { retain: true });
     client.subscribe(`${R}/envoyer`);
-    journal('[Domotique]', `connectée à ${r.url.replace(/\/\/[^@/]*@/, '//')} (sujets ${R}/…)`);
+    journal('[Home automation]', `connected to ${r.url.replace(/\/\/[^@/]*@/, '//')} (topics ${R}/…)`);
     cycle();
   });
   client.on('message', recevoir);

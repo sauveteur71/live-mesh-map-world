@@ -15,7 +15,7 @@ The broker address is misspelled (for example `mqttexample.org` instead of `mqtt
 - Wait for the restart that follows the wizard (about ten seconds), then reload the page.
 - Username: the one typed in the wizard (case-insensitive since 2.11.2) or the callsign.
 - “Too many failures… blocked until …”: 3 wrong attempts in 15 min block the address for 15 min. Wait, or unblock from another admin account (*Manage › Log*). From the local network, only the address is blocked, never the account.
-- Behind a reverse proxy, check that the map sees visitors' addresses (see [[Accounts and security|Comptes et sécurité]]).
+- Behind a reverse proxy, check that the map sees visitors' addresses (see [[Accounts and security|Accounts-and-Security]]).
 
 ### Setup asks for a code I don't have
 `docker compose logs carte-live | grep -i installation` shows the code. Or set a value in `ADMIN_MOT_DE_PASSE` (`.env`) and restart.
@@ -30,7 +30,7 @@ Chrome only opens USB and Bluetooth on a **secure** page. If the map is opened o
 Map over **HTTPS**, **Chrome or Edge**, phone app disconnected. On a Meshtastic ESP32, Bluetooth is off when Wi-Fi is on. Pair the node in Windows if needed (code shown or `123456`).
 
 ### Remote programming often fails
-- Look at the message: key refused or radio problem (see [[Remote programming|Programmation à distance]]).
+- Look at the message: key refused or radio problem (see [[Remote programming|Remote-Programming]]).
 - Use **Retry for 2 h**.
 - Program from a node that hears the target well: a badly placed map node makes many requests fail.
 

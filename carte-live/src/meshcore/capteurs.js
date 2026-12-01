@@ -138,7 +138,7 @@ function creerCapteursMc({ db, config, adminMc, companion, journal }) {
     }
     reglages[cle] = r;
     sauver();
-    journal(`capteurs ${cle.slice(0, 8)} : ${mesure ? 'mesure ' + mesure + ' effacée' : 'réinitialisés'} (${lignes} relevé(s) supprimé(s)${aussiReglages ? ', libellés et seuils effacés' : ''})`);
+    journal(`sensors ${cle.slice(0, 8)}: ${mesure ? 'measurement ' + mesure + ' cleared' : 'reset'} (${lignes} reading(s) deleted${aussiReglages ? ', labels and thresholds cleared' : ''})`);
     return { lignes, ...lire(cle, 1) };
   }
 
@@ -158,7 +158,7 @@ function creerCapteursMc({ db, config, adminMc, companion, journal }) {
         if (!perdue(t) || tachesPerdues.has(t.id)) continue;
         tachesPerdues.add(t.id);
         if (tachesPerdues.size > 50) tachesPerdues.delete(tachesPerdues.values().next().value);
-        journal(`relevé des capteurs : tâche ${t.id} sans fin depuis plus de ${Math.round(plafond / 60000)} min, relevés relancés sans l’attendre`);
+        journal(`sensor reading: task ${t.id} unfinished for more than ${Math.round(plafond / 60000)} min, readings restarted without waiting for it`);
       }
       const dus = Object.entries(reglages).filter(([cle, r]) => {
         if (!(r.intervalleMin > 0) || enCours.has(cle)) return false;
@@ -180,17 +180,17 @@ function creerCapteursMc({ db, config, adminMc, companion, journal }) {
       const connus = [];
       for (const cle of dus) {
         if (!adminMc.existe || adminMc.existe(cle)) { connus.push(cle); if (reglages[cle].absent) { delete reglages[cle].absent; sauver(); } }
-        else if (!reglages[cle].absent) { reglages[cle].absent = maintenant; sauver(); journal(`relevé des capteurs : nœud ${reglages[cle].nom || cle.slice(0, 8)} absent de la carte (purgé ?), relevé suspendu jusqu’à sa réapparition`); }
+        else if (!reglages[cle].absent) { reglages[cle].absent = maintenant; sauver(); journal(`sensor reading: node ${reglages[cle].nom || cle.slice(0, 8)} missing from the map (purged?), reading suspended until it reappears`); }
       }
       for (let k = 0; k < connus.length; k += 10) {
         const lot = connus.slice(k, k + 10);
         try { adminMc.lancer('telemetrie', lot, {}, 'capteurs (relevé automatique)'); } catch (e) {
           // Lot refusé : chaque nœud est tenté seul, pour qu'un nœud en défaut ne prive pas les autres de relevé
-          journal('relevé des capteurs :', e.message, '— nœuds relancés un par un');
-          for (const cle of lot) { try { adminMc.lancer('telemetrie', [cle], {}, 'capteurs (relevé automatique)'); } catch (e2) { journal(`relevé des capteurs ${cle.slice(0, 8)} :`, e2.message); } }
+          journal('sensor reading:', e.message, '— nodes retried one by one');
+          for (const cle of lot) { try { adminMc.lancer('telemetrie', [cle], {}, 'capteurs (relevé automatique)'); } catch (e2) { journal(`sensor reading ${cle.slice(0, 8)}:`, e2.message); } }
         }
       }
-    } catch (e) { journal('relevé des capteurs :', e.message); }
+    } catch (e) { journal('sensor reading:', e.message); }
   }, 60000);
   // Historique gardé 90 jours
   const purge = setInterval(() => { try { q.purger.run(Date.now() - 90 * 86400000); } catch { /* ignoré */ } }, 6 * 3600000);

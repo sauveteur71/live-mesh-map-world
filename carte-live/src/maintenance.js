@@ -110,7 +110,7 @@ function creerMaintenance({ stockage, config, reseau, installations, journal }) 
       const pick = (arr) => arr.map((x) => ({ tag: x.tag_name, nom: x.name, date: x.published_at, url: x.html_url, v: versionNum(x.tag_name) })).sort((a, b) => comparer(b.v, a.v))[0] || null;
       derniereVersion = { stable: pick(stables), test: pick(alphas) };
       verifiee = Date.now();
-    } catch (e) { journal('[Maintenance] version firmware :', e.message); }
+    } catch (e) { journal('[Maintenance] firmware version:', e.message); }
   }
   setTimeout(verifierVersionFirmware, 30000).unref();
   setInterval(verifierVersionFirmware, 12 * 3600000).unref();

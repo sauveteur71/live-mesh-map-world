@@ -26,7 +26,7 @@ function creerUdpMeshtastic({ types, surPaquet, journal }) {
     if (sock) return;
     etat.erreur = null;
     sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-    sock.on('error', (e) => { etat.erreur = e.message; journal(`écoute UDP impossible : ${e.message}`); arreter(); });
+    sock.on('error', (e) => { etat.erreur = e.message; journal(`UDP listening failed: ${e.message}`); arreter(); });
     sock.on('message', (buf, rinfo) => {
       let p;
       try { p = types.MeshPacket.decode(buf); } catch { etat.illisibles++; return; }
@@ -47,7 +47,7 @@ function creerUdpMeshtastic({ types, surPaquet, journal }) {
         for (const i of ifs.length ? ifs : [undefined]) { try { sock.addMembership(g, i); if (!etat.groupes.includes(g)) etat.groupes.push(g); } catch { /* interface sans multicast */ } }
       }
       etat.actif = true; etat.depuis = Date.now();
-      journal(`écoute des modules Meshtastic du réseau local (UDP ${etat.groupes.join(', ') || 'aucun groupe'} port ${PORT})`);
+      journal(`listening for local-network Meshtastic modules (UDP ${etat.groupes.join(', ') || 'no group'} port ${PORT})`);
     });
   }
 

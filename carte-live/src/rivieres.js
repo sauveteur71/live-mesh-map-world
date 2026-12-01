@@ -82,7 +82,7 @@ function creerRivieres({ zone, journal = () => {}, reglages = lireReglages(), re
       etat.maj = Date.now(); etat.erreur = null; etat.enEchecDepuis = null;
     } catch (e) {
       etat.erreur = e.message;
-      if (!etat.enEchecDepuis) { etat.enEchecDepuis = Date.now(); journal('[Rivières]', 'relevé impossible :', e.message); }
+      if (!etat.enEchecDepuis) { etat.enEchecDepuis = Date.now(); journal('[Rivers]', 'reading failed:', e.message); }
     }
   }
 

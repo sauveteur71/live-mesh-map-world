@@ -38,7 +38,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
       if (!maitre || maitre.length !== 32) {
         maitre = crypto.randomBytes(32);
         ecrireSur(fichierMaitre, maitre, { mode: 0o600 });
-        journal('[Équipes] clé maîtresse créée (cle-equipes.bin) : pensez à définir CLE_EQUIPES dans le .env pour pouvoir restaurer une sauvegarde');
+        journal('[Teams] master key created (cle-equipes.bin): remember to set CLE_EQUIPES in .env so a backup can be restored');
       }
     }
     return maitre;
@@ -60,7 +60,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
   let minuterie = null;
   function sauver(tout = false) {
     clearTimeout(minuterie);
-    const ecrire = () => { try { ecrireSur(fichier, JSON.stringify({ equipes: liste }), { mode: 0o600 }); } catch (e) { journal('[Équipes] enregistrement impossible :', e.message); } };
+    const ecrire = () => { try { ecrireSur(fichier, JSON.stringify({ equipes: liste }), { mode: 0o600 }); } catch (e) { journal('[Teams] could not save:', e.message); } };
     if (tout) ecrire(); else minuterie = setTimeout(ecrire, 300);
   }
   const trouver = (id) => liste.find((e) => e.id === id);
@@ -138,7 +138,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
     };
     liste.push(e);
     sauver(true);
-    journal(`[Équipes] équipe « ${nom} » créée par ${auteur} (clé ${empreinte(psk)})`);
+    journal(`[Teams] team "${nom}" created by ${auteur} (key ${empreinte(psk)})`);
     return vue(e);
   }
 
@@ -179,7 +179,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
     e.recherche = { debut: Date.now(), jusqua: Date.now() + d * 60000, intervalle: iv, auteur };
     e.dernierSuivi = 0;
     sauver(true);
-    journal(`[Équipes] mode recherche sur « ${e.nom} » : toutes les ${iv} min pendant ${d} min (${auteur})`);
+    journal(`[Teams] search mode on "${e.nom}": every ${iv} min for ${d} min (${auteur})`);
     diffuser({ genre: 'equipes' });
     return vue(e);
   }
@@ -197,7 +197,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
       const x = { id: Date.now().toString(36), num: de, nom: nomDe(de) || '!' + de.toString(16), texte: String(evt.texte).replace(/\u0007/g, '🔔').slice(0, 200), heure: Date.now(), canal: evt.canal || null, position: positionDe(de) };
       e.sos.unshift(x);
       sauver(true);
-      journal(`[Équipes] 🆘 demande d'aide de ${x.nom} (équipe ${e.nom}) : ${x.texte}`);
+      journal(`[Teams] 🆘 help request from ${x.nom} (team ${e.nom}): ${x.texte}`);
       diffuser({ genre: 'equipe-sos', equipe: e.id, nomEquipe: e.nom, ...x });
       // Position fraîche demandée tout de suite
       try { administration.demanderPosition(de, 'aide ' + e.nom); } catch { /* module coupé */ }
@@ -221,7 +221,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
     for (const n of re) if (e.membres[n]) e.membres[n].etat = 'retrait';
     sauver(true);
     const taches = [...(aj.length ? lancer(e, 'ajouter', aj, auteur, insister) : []), ...(re.length ? lancer(e, 'retirer', re, auteur, insister) : [])];
-    journal(`[Équipes] « ${e.nom} » : ${aj.length} ajout(s), ${re.length} retrait(s) par ${auteur}`);
+    journal(`[Teams] "${e.nom}": ${aj.length} added, ${re.length} removed by ${auteur}`);
     return { equipe: vue(e), taches };
   }
 
@@ -244,7 +244,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
     e.cle = chiffrer(psk); e.version += 1; e.cleChangee = Date.now();
     sauver(true);
     const nums = Object.entries(e.membres).filter(([, m]) => m.etat === 'membre').map(([n]) => Number(n));
-    journal(`[Équipes] nouvelle clé pour « ${e.nom} » par ${auteur} (${empreinte(psk)}), envoi à ${nums.length} nœud(s)`);
+    journal(`[Teams] new key for "${e.nom}" by ${auteur} (${empreinte(psk)}), sending to ${nums.length} node(s)`);
     return { equipe: vue(e), taches: nums.length ? lancer(e, 'ajouter', nums, auteur, true) : [] };
   }
 
@@ -254,8 +254,8 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
     if (retirerDesNoeuds && nums.length) exigerModule();
     liste = liste.filter((x) => x !== e);
     sauver(true);
-    try { if (surSuppression) surSuppression(e.id); } catch (x) { journal('[Équipes] secteurs de l’équipe supprimée :', x.message); }
-    journal(`[Équipes] équipe « ${e.nom} » supprimée par ${auteur}${retirerDesNoeuds && nums.length ? `, canal retiré de ${nums.length} nœud(s)` : ''}`);
+    try { if (surSuppression) surSuppression(e.id); } catch (x) { journal('[Teams] sectors for the deleted team:', x.message); }
+    journal(`[Teams] team "${e.nom}" deleted by ${auteur}${retirerDesNoeuds && nums.length ? `, channel removed from ${nums.length} node(s)` : ''}`);
     return { taches: retirerDesNoeuds && nums.length ? lancer(e, 'retirer', nums, auteur, true) : [] };
   }
 
@@ -283,7 +283,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
         e.dernierSuivi = t; sauver();
         nums.forEach((n, i) => setTimeout(() => { try { administration.demanderPosition(n, (rech ? 'recherche ' : 'suivi ') + e.nom); } catch { /* module coupé */ } }, i * 3000));
       }
-    } catch (x) { journal('[Équipes] suivi :', x.message); }
+    } catch (x) { journal('[Teams] tracking:', x.message); }
   }, 60000);
   minutSuivi.unref();
   // Alertes : membre sans nouvelle
@@ -310,7 +310,7 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
   function zonesAMigrer() {
     const l = liste.filter((e) => e.zone).map((e) => ({ id: e.id, nom: e.nom, zone: e.zone }));
     // valider() : retire les zones des équipes seulement si le fichier s'écrit (sinon elles seront reprises au prochain démarrage)
-    return { liste: l, valider: () => { if (!l.length) return true; const copie = liste.map((e) => e.zone); for (const e of liste) delete e.zone; try { ecrireSur(fichier, JSON.stringify({ equipes: liste }), { mode: 0o600 }); return true; } catch (x) { liste.forEach((e, i) => { if (copie[i]) e.zone = copie[i]; }); journal('[Équipes] zones de sécurité gardées (écriture impossible) :', x.message); return false; } } };
+    return { liste: l, valider: () => { if (!l.length) return true; const copie = liste.map((e) => e.zone); for (const e of liste) delete e.zone; try { ecrireSur(fichier, JSON.stringify({ equipes: liste }), { mode: 0o600 }); return true; } catch (x) { liste.forEach((e, i) => { if (copie[i]) e.zone = copie[i]; }); journal('[Teams] safety zones kept (write failed):', x.message); return false; } } };
   }
   return {
     renumeroter, membresDe, zonesAMigrer, nomDe: (id) => { const e = trouver(id); return e ? e.nom : null; },

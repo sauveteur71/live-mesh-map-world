@@ -87,7 +87,7 @@ function creerRechercheMessages(db, journal = () => {}) {
   // Disque plein, base en lecture seule… : le serveur démarre, la recherche seule est indisponible
   if (fts) try { migrer(); } catch (e) {
     indisponible = e.message;
-    journal('[Recherche] index impossible à créer, recherche indisponible :', e.message);
+    journal('[Search] could not build index, search unavailable:', e.message);
   }
 
   // Création des index, des déclencheurs et remplissage depuis l'historique, en une seule transaction :
@@ -175,7 +175,7 @@ function creerRechercheMessages(db, journal = () => {}) {
       if (nouveauMsgNoms) n += db.prepare('INSERT INTO recherche_mc_noms(rowid, nom_de, nom_vers) SELECT id, nom_de, nom_vers FROM mc_messages').run().changes;
     })();
     if (nouveauMt || nouveauMc || nouveauNoms || nouveauNomsMc || nouveauMsgNoms) {
-      journal(`[Recherche] index des messages et des noms créé : ${n} lignes en ${Date.now() - debut} ms`);
+      journal(`[Search] message and name index built: ${n} rows in ${Date.now() - debut} ms`);
     }
   }
 

@@ -6,7 +6,7 @@ LoRaWAN and Meshtastic use the same LoRa modulation but do not talk to each othe
 
 ## Without hardware?
 
-You need at least **a TTN application receiving sensors**. A TTN account and application are free, but without a sensor there is nothing to show. To see river levels without hardware, use the [[Rivers|Rivières-et-alerte-crue]] layer instead.
+You need at least **a TTN application receiving sensors**. A TTN account and application are free, but without a sensor there is nothing to show. To see river levels without hardware, use the [[Rivers|Rivers-and-Flood-Alerts]] layer instead.
 
 ## Getting started (The Things Network)
 

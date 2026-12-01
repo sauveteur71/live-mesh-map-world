@@ -49,7 +49,7 @@ function creerReleves(dossierDonnees, journal = () => {}) {
     liste.push(r);
     while (liste.length > MAX_RELEVES) { const v = liste.shift(); try { fs.unlinkSync(fichierPhoto(v.id)); } catch { /* sans photo */ } }
     ecrire();
-    journal(`Relevé de terrain « ${TYPES[r.type]} » ajouté par ${auteur}`);
+    journal(`Field report "${TYPES[r.type]}" added by ${auteur}`);
     return r;
   }
 

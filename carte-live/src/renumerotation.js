@@ -127,11 +127,11 @@ function creerRenumerotation({ stockage, config, installations, comptes, adminis
     if (o.responsables) o.responsables.remplacerNoeud(ancien, nouveau);
     administration.renumeroter(ancien, nouveau);
     const h = { ancien, nouveau, idAncien: id(ancien), idNouveau: id(nouveau), nom: nom(b) !== id(nouveau) ? nom(b) : nom(a), heure: Date.now(), par: auteur, lignes, ...autresModules, force: !memeCle || undefined };
-    try { fs.mkdirSync(dAnnul, { recursive: true }); ecrireSur(fichierAnnul(h), JSON.stringify(annul)); } catch (e) { journal('[2.8] annulation impossible à préparer :', e.message); }
+    try { fs.mkdirSync(dAnnul, { recursive: true }); ecrireSur(fichierAnnul(h), JSON.stringify(annul)); } catch (e) { journal('[2.8] could not prepare undo:', e.message); }
     histo.push(h); sauver();
     // Fichiers d'annulation : les 20 dernières fusions seulement
     try { const l = fs.readdirSync(dAnnul).filter((f) => f.endsWith('.json')).sort(); for (const f of l.slice(0, -20)) fs.unlinkSync(path.join(dAnnul, f)); } catch { /* rien */ }
-    journal(`[2.8] ${id(ancien)} → ${id(nouveau)} (${h.nom}) fusionnés par ${auteur}${h.force ? ' (fusion forcée, clés différentes)' : ''} : ${Object.entries(lignes).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+    journal(`[2.8] ${id(ancien)} -> ${id(nouveau)} (${h.nom}) merged by ${auteur}${h.force ? ' (forced merge, different keys)' : ''}: ${Object.entries(lignes).map(([k, v]) => `${v} ${k}`).join(', ')}`);
     return h;
   }
 
@@ -170,7 +170,7 @@ function creerRenumerotation({ stockage, config, installations, comptes, adminis
     h.annule = { heure: Date.now(), par: auteur, lignes: remis };
     sauver();
     try { fs.unlinkSync(fichierAnnul(h)); } catch { /* déjà absent */ }
-    journal(`[2.8] fusion ${h.idAncien} → ${h.idNouveau} annulée par ${auteur} : ${remis} lignes rendues à ${h.idAncien}`);
+    journal(`[2.8] merge ${h.idAncien} -> ${h.idNouveau} cancelled by ${auteur}: ${remis} rows given back to ${h.idAncien}`);
     return h;
   }
 

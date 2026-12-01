@@ -290,18 +290,18 @@ try {
   // Aucun fichier : première mise en route. Fichier illisible (coupure pendant une écriture, disque plein) :
   // on le dit clairement et on reprend la copie précédente plutôt que de repartir sans rien dire sur les valeurs du .env
   if (fs.existsSync(config.fichierReglages)) {
-    console.error(new Date().toISOString(), `[Réglages] ${config.fichierReglages} illisible (${e.message}) : reprise de la copie précédente`);
+    console.error(new Date().toISOString(), `[Settings] ${config.fichierReglages} unreadable (${e.message}): falling back to the previous copy`);
     try {
       config.reglages = JSON.parse(fs.readFileSync(config.fichierReglages + '.bak', 'utf8'));
       appliquerReglages(config.reglages);
-    } catch { console.error(new Date().toISOString(), '[Réglages] aucune copie utilisable : valeurs du fichier .env'); }
+    } catch { console.error(new Date().toISOString(), '[Settings] no usable copy: falling back to the .env values'); }
   }
 }
 // Une fois reglages.json créé (premier démarrage passé), il prime sur le .env pour la zone : des variables du
 // .env changées ensuite n'ont donc plus aucun effet, ce qui n'est pas évident en regardant seulement les
 // journaux. Le dire clairement évite de chercher en vain « pourquoi ma zone ne change pas » dans le .env.
 if (fs.existsSync(config.fichierReglages) && (texte('ZONE_BBOX') || texte('DEPARTEMENT') || texte('ZONE_NOM'))) {
-  console.error(new Date().toISOString(), `[Réglages] ${config.fichierReglages} existe : les variables ZONE_BBOX/DEPARTEMENT/ZONE_NOM du .env sont ignorées. Pour changer la zone, utilisez la page Réglages de l’interface d’administration (un changement direct dans ${path.basename(config.fichierReglages)} demande ensuite un redémarrage).`);
+  console.error(new Date().toISOString(), `[Settings] ${config.fichierReglages} exists: the ZONE_BBOX/DEPARTEMENT/ZONE_NOM variables from .env are ignored. To change the zone, use the Settings page of the admin interface (a direct change in ${path.basename(config.fichierReglages)} then needs a restart).`);
 }
 // Zone invalide (ni département français connu, ni position monde MN50E004…, ni zone sur mesure
 // US-CA+NV / CA-ON+QC / AU-NSW…) : le plus souvent reglages.json modifié à la main, en contournant la
@@ -314,7 +314,7 @@ if (fs.existsSync(config.fichierReglages) && (texte('ZONE_BBOX') || texte('DEPAR
   try { departementsConnus = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'donnees-ref', 'departements.geojson'), 'utf8')).features.map((f) => f.properties.code)); } catch { /* liste indisponible : on ne bloque pas pour autant */ }
   const code = config.departement.code;
   if (!estCodeMonde(code) && !estCodeRegion(code) && !departementsConnus.has(code) && !departementsConnus.has(String(code || '').toUpperCase())) {
-    console.error(new Date().toISOString(), `[Réglages] Code de zone « ${code} » invalide (ni département français, ni position monde du type MN50E004, ni zone sur mesure du type US-CA+NV/CA-ON+QC/AU-NSW) : la zone sera incorrecte. Configurez-la depuis la page Réglages de l’interface d’administration.`);
+    console.error(new Date().toISOString(), `[Settings] Invalid zone code "${code}" (neither a French department, nor a world position like MN50E004, nor a custom zone like US-CA+NV/CA-ON+QC/AU-NSW): the zone will be wrong. Set it from the Settings page of the admin interface.`);
   }
 }
 config.lireCanaux = lireCanaux;

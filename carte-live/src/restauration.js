@@ -58,7 +58,7 @@ function appliquerSiPrete(dossierDonnees, nomBase, journal = console.log) {
   };
   copier('');
   fs.rmSync(src, { recursive: true, force: true });
-  journal(`[Restauration] sauvegarde complète appliquée : ${n} fichier(s) ; l’ancien état est gardé dans ${path.basename(cote)}`);
+  journal(`[Restore] full backup applied: ${n} file(s); the previous state is kept in ${path.basename(cote)}`);
   return true;
 }
 

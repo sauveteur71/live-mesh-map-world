@@ -63,7 +63,7 @@ function creerArchivePostgres(config, stockage, journal) {
     if (!reglages.actif || !reglages.hote || !Pool) return;
     pool = new Pool({ connectionString: versUrl(reglages), max: 2, idleTimeoutMillis: 30000, connectionTimeoutMillis: 8000, ssl: reglages.ssl ? { rejectUnauthorized: false } : undefined });
     pool.on('error', (e) => journal('[PostgreSQL]', e.message));
-    journal(`[PostgreSQL] archive vers ${reglages.hote}:${reglages.port}/${reglages.base} (${reglages.retentionJours ? 'conservée ' + reglages.retentionJours + ' j' : 'conservée toujours'}${reglages.maxGo ? ', ' + reglages.maxGo + ' Go au plus' : ''})`);
+    journal(`[PostgreSQL] archiving to ${reglages.hote}:${reglages.port}/${reglages.base} (${reglages.retentionJours ? 'kept ' + reglages.retentionJours + ' day(s)' : 'kept forever'}${reglages.maxGo ? ', ' + reglages.maxGo + ' GB max' : ''})`);
     setTimeout(tour, 2000);
   }
 
@@ -166,7 +166,7 @@ function creerArchivePostgres(config, stockage, journal) {
           for (const d of AJOUT) if (schemas.get(d.t)) await pool.query(`VACUUM FULL ${q(d.t)}`);
         }
       }
-      if (n) journal(`[PostgreSQL] maintenance : ${n} ligne(s) ancienne(s) supprimée(s)`);
+      if (n) journal(`[PostgreSQL] maintenance: ${n} old row(s) deleted`);
       etat.supprimees += n;
       etat.tailleOctets = await taille();
       etat.derniereMaintenance = Date.now();

@@ -118,8 +118,8 @@ function creerReliefGrossier({ dossier, journal = () => {}, minutes = 5, serveur
       fd = fs.openSync(fPart, fs.existsSync(fPart) ? 'r+' : 'w+');
       if (fs.fstatSync(fd).size !== TAILLE) { fs.ftruncateSync(fd, TAILLE); reprise.bandes = []; }
       const faites = new Set(reprise.bandes);
-      if (faites.size) journal(`[Relief] relief mondial : reprise du téléchargement (${faites.size}/${nBandes} bandes déjà là)`);
-      else journal(`[Relief] relief mondial : téléchargement de ${SOURCE} à ${minutes}′ (${NLAT} × ${NLON} points, ${Math.round(TAILLE / 1048576)} Mo)`);
+      if (faites.size) journal(`[Relief] world relief: resuming download (${faites.size}/${nBandes} bands already there)`);
+      else journal(`[Relief] world relief: downloading ${SOURCE} at ${minutes}′ (${NLAT} x ${NLON} points, ${Math.round(TAILLE / 1048576)} MB)`);
       for (let b = 0; b < nBandes; b++) {
         if (faites.has(b)) continue;
         const r0 = b * lignesParBande, r1 = Math.min(NLAT - 1, r0 + lignesParBande - 1);
@@ -145,12 +145,12 @@ function creerReliefGrossier({ dossier, journal = () => {}, minutes = 5, serveur
       fs.renameSync(fPart, fBin);
       for (const f of [fReprise, fReprise + '.bak']) { try { fs.unlinkSync(f); } catch { /* déjà */ } }
       verifierFichier();
-      journal(`[Relief] relief mondial prêt (${Math.round(TAILLE / 1048576)} Mo, ≈ ${etat.resolutionKm} km)`);
+      journal(`[Relief] world relief ready (${Math.round(TAILLE / 1048576)} MB, ≈ ${etat.resolutionKm} km)`);
       for (const cb of abonnes) { try { cb(); } catch (e) { journal('[Relief] relief mondial :', e.message); } }
     } catch (e) {
       etat.statut = arret ? 'absent' : 'erreur';
       etat.erreur = e.message;
-      journal(`[Relief] relief mondial : ${e.message} (le téléchargement reprendra plus tard)`);
+      journal(`[Relief] world relief: ${e.message} (download will resume later)`);
     } finally {
       if (fd != null) { try { fs.closeSync(fd); } catch { /* déjà */ } }
     }

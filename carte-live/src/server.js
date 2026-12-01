@@ -21,7 +21,7 @@ require('./traduction').installerJournal(LANGUE_SERVEUR);
 // Restauration d'une sauvegarde complète préparée avant le redémarrage : appliquée avant de lire les réglages et la base
 {
   const fb = (process.env.FICHIER_BASE || '/data/carte-live.db').trim();
-  try { require('./restauration').appliquerSiPrete(path.dirname(fb), path.basename(fb), (...a) => console.log(new Date().toISOString(), ...a)); } catch (e) { console.log(new Date().toISOString(), '[Restauration] impossible :', e.message); }
+  try { require('./restauration').appliquerSiPrete(path.dirname(fb), path.basename(fb), (...a) => console.log(new Date().toISOString(), ...a)); } catch (e) { console.log(new Date().toISOString(), '[Restore] failed:', e.message); }
 }
 const config = require('./config');
 const VERSION = require('../package.json').version;
@@ -95,7 +95,7 @@ const journal = (...a) => console.log(new Date().toISOString(), ...a);
 const stockage = creerStockage(config.fichierBase);
 const reseau = creerReseau(stockage, config);
 const canaux = preparerCanaux(config.canaux);
-journal(`Canaux configurés : ${canaux.map((c) => `${c.nom} (hachage ${c.hachage})`).join(', ')}`);
+journal(`Configured channels: ${canaux.map((c) => `${c.nom} (hash ${c.hachage})`).join(', ')}`);
 const canauxMc = preparerCanauxMc(config.meshcore.canaux);
 const reseauMc = creerReseauMc(stockage.db, config, canauxMc, (...a) => journal('[MeshCore]', ...a));
 // Index plein texte des messages (créé et rempli au premier démarrage, tenu à jour par des déclencheurs SQLite)
@@ -555,11 +555,11 @@ async function prechargerFrance() {
   // Gardé sur disque : après un redémarrage de la carte (mise à jour), la préparation reprend où elle en était
   reliefPublic.preparation = true; try { ecrireSur(fReliefPublic, JSON.stringify(reliefPublic)); } catch { /* lecture seule */ }
   Object.assign(precharge, { enCours: true, arret: false, total: codes.length, faits: 0, deja: 0, erreurs: [], courant: null, etape: null, aCompleter: [], debut: Date.now(), fin: null });
-  journal(monde ? `[Relief] préparation de la zone et de ses voisins : ${codes.length} carrés de 1°` : `[Relief] préparation de toute la France : ${codes.length} départements`);
+  journal(monde ? `[Relief] preparing the zone and its neighbours: ${codes.length} 1° squares` : `[Relief] preparing all of France: ${codes.length} departments`);
   // D'abord le paquet « relief France » publié sur GitHub (un seul téléchargement), s'il manque des départements
   if (!monde && codes.some((c) => !reliefSurDisque(c))) {
     precharge.courant = 'paquet';
-    try { const n = await importerPaquetFrance(); journal(`[Relief] paquet France : ${n} fichier(s) installé(s)`); } catch (e) { journal(`[Relief] paquet France indisponible (${e.message}) : téléchargement département par département`); if (!/HTTP 404/.test(e.message)) precharge.erreurs.push({ code: 'paquet', erreur: e.message }); }
+    try { const n = await importerPaquetFrance(); journal(`[Relief] France package: ${n} file(s) installed`); } catch (e) { journal(`[Relief] France package unavailable (${e.message}): downloading department by department`); if (!/HTTP 404/.test(e.message)) precharge.erreurs.push({ code: 'paquet', erreur: e.message }); }
   }
   // Premier passage sur tous les départements, puis un second (15 min plus tard) pour ceux où OpenStreetMap a manqué
   for (let passage = 1; passage <= 2 && !precharge.arret; passage++) {
@@ -601,16 +601,16 @@ async function prechargerFrance() {
   if (!precharge.arret && reliefPublic.activerFrance) {
     reliefPublic.couverture = 'france'; reliefPublic.activerFrance = false;
     try { ecrireSur(fReliefPublic, JSON.stringify(reliefPublic)); } catch { /* lecture seule */ }
-    journal(monde ? '[Relief] zone et voisins prêts : la carte publique calcule maintenant n’importe où dans le monde' : '[Relief] toute la France prête : la carte publique calcule maintenant dans tous les départements');
+    journal(monde ? '[Relief] zone and neighbours ready: the public map now computes anywhere in the world' : '[Relief] all of France ready: the public map now computes in every department');
   }
-  journal(monde ? `[Relief] préparation de la zone ${precharge.arret ? 'arrêtée' : 'terminée'} : ${precharge.faits}/${precharge.total} (${precharge.erreurs.length} erreur(s))` : `[Relief] préparation de la France ${precharge.arret ? 'arrêtée' : 'terminée'} : ${precharge.faits}/${precharge.total} (${precharge.erreurs.length} erreur(s))`);
+  journal(monde ? `[Relief] zone preparation ${precharge.arret ? 'stopped' : 'finished'}: ${precharge.faits}/${precharge.total} (${precharge.erreurs.length} error(s))` : `[Relief] France preparation ${precharge.arret ? 'stopped' : 'finished'}: ${precharge.faits}/${precharge.total} (${precharge.erreurs.length} error(s))`);
   Object.assign(precharge, { enCours: false, courant: null, fin: Date.now() });
   if (!redemarrageEnCours) { reliefPublic.preparation = false; try { ecrireSur(fReliefPublic, JSON.stringify(reliefPublic)); } catch { /* lecture seule */ } }
 }
 let redemarrageEnCours = false;
 process.once('SIGTERM', () => { redemarrageEnCours = true; });
 // Reprise d'une préparation interrompue par un redémarrage (1 min après le démarrage, le temps que la carte s'installe)
-if (reliefPublic.preparation) setTimeout(() => { journal('[Relief] reprise de la préparation de toute la France'); prechargerFrance(); }, 60000).unref();
+if (reliefPublic.preparation) setTimeout(() => { journal('[Relief] resuming preparation of all of France'); prechargerFrance(); }, 60000).unref();
 function R(req, ...pts) {
   const r = Rdep(req);
   // Un point hors du département étudié mais dans celui de la carte : on garde le relief de la carte
@@ -671,7 +671,7 @@ function Rdep(req, depForce) {
   if (!reliefsEtude.has(dep)) {
     if (!estCodeMonde(dep) && !listeDepartements.some((d) => d.code === dep)) return relief;
     if (reliefsEtude.size >= 6) { const [k, v] = reliefsEtude.entries().next().value; v.arreter(); reliefsEtude.delete(k); }
-    journal(`[Relief] étude de la zone ${dep} : chargement du relief ${estCodeMonde(dep) ? 'Copernicus' : 'IGN'} et des points hauts`);
+    journal(`[Relief] studying zone ${dep}: loading ${estCodeMonde(dep) ? 'Copernicus' : 'IGN'} relief and high points`);
     reliefsEtude.set(dep, creerRelief(config, journal, { ...fournisseursRelief, envDefaut: () => { const c = relief.calibration(); return c && c.perteEnvironnementDb != null ? c.perteEnvironnementDb : null; } }, { code: dep }));
   } else { const v = reliefsEtude.get(dep); reliefsEtude.delete(dep); reliefsEtude.set(dep, v); }
   cacheRelief.noterUtilisation(dep);
@@ -703,7 +703,7 @@ app.get('/api/relief/france', (req, res) => {
 });
 app.get('/api/relief/france/paquet', (req, res) => {
   if (!estAdmin(req)) return res.status(401).json({ erreur: 'Connexion admin requise' });
-  journal(`[Relief] paquet France téléchargé par ${utilisateur(req).identifiant}`);
+  journal(`[Relief] France package downloaded by ${utilisateur(req).identifiant}`);
   exporterPaquetFrance(res);
 });
 app.post('/api/relief/france', (req, res) => {
@@ -713,7 +713,7 @@ app.post('/api/relief/france', (req, res) => {
     if (!['departement', 'france'].includes(b.couverture)) return res.status(400).json({ erreur: 'choix invalide' });
     reliefPublic.couverture = b.couverture;
     try { ecrireSur(fReliefPublic, JSON.stringify(reliefPublic)); } catch (e) { return res.status(500).json({ erreur: e.message }); }
-    journal(`[Relief] couverture de la carte publique : ${b.couverture === 'france' ? (carteMonde() ? 'n’importe où dans le monde' : 'toute la France') : (carteMonde() ? 'zone de la carte' : 'département de la carte')} (${utilisateur(req).identifiant})`);
+    journal(`[Relief] public map coverage: ${b.couverture === 'france' ? (carteMonde() ? 'anywhere in the world' : 'all of France') : (carteMonde() ? 'map zone' : 'map department')} (${utilisateur(req).identifiant})`);
   }
   if (b.precharger === true) {
     if (b.activer) { reliefPublic.activerFrance = true; try { ecrireSur(fReliefPublic, JSON.stringify(reliefPublic)); } catch { /* lecture seule */ } }
@@ -742,7 +742,7 @@ app.post('/api/relief/cache', async (req, res) => {
   if (b.grossier !== undefined) {
     if (typeof b.grossier !== 'boolean') return res.status(400).json({ erreur: 'choix invalide' });
     reliefPublic.grossier = b.grossier; modifie = true;
-    journal(`[Relief] relief grossier mondial ${b.grossier ? 'activé' : 'désactivé'} (${qui})`);
+    journal(`[Relief] coarse worldwide relief ${b.grossier ? 'enabled' : 'disabled'} (${qui})`);
     if (b.grossier) lancerReliefGrossier(); else reliefGrossier.arreter();
   }
   if (b.plafondGo !== undefined) {
@@ -770,7 +770,7 @@ app.post('/api/relief/cache', async (req, res) => {
     // Relief mondial supprimé : l'option est décochée en même temps, sinon l'essai horaire le retéléchargeait (≈ 19 Mo)
     if (o.grossier && grossierActif()) {
       reliefPublic.grossier = false; reliefGrossier.arreter();
-      journal(`[Relief] relief grossier mondial désactivé avec sa suppression (${qui})`);
+      journal(`[Relief] coarse worldwide relief disabled along with its removal (${qui})`);
       try { ecrireSur(fReliefPublic, JSON.stringify(reliefPublic)); } catch (e) { return res.status(500).json({ erreur: e.message }); }
     }
     try { purge = await cacheRelief.purger(o, qui); } catch (e) { return res.status(500).json({ erreur: e.message }); }
@@ -1289,7 +1289,7 @@ app.post('/api/connexion/serie', async (req, res) => {
       if (enEcoute) ecoutes.ajouterCompanion(c, `MeshCore ${chemin.split('/').pop()}`); else companion.connecterA(c);
     } else if (enEcoute) ecoutes.ajouterRadio(chemin, 0, `USB ${chemin.split('/').pop()}`);
     else { sourceRadio.ajouterModule(chemin, 0, `USB du serveur ${chemin.split('/').pop()}`); sourceRadio.connecterA(chemin, 0); }
-    journal(`connexion série : ${chemin} (${protocole})${enEcoute ? ' en écoute' : ''}`);
+    journal(`serial connection: ${chemin} (${protocole})${enEcoute ? ' listening' : ''}`);
     res.json({ ok: true, protocole, texte: `${protocole === 'meshcore' ? 'Companion MeshCore' : 'Module Meshtastic'} reconnu sur ${chemin} : connexion en cours${enEcoute ? ', en écoute' : ''}.` });
   } catch (e) { res.status(400).json({ erreur: e.message }); }
 });
@@ -1350,7 +1350,7 @@ app.post('/api/connexion/ip', async (req, res) => {
       if (!protocole) return res.status(404).json({ erreur: `L’agent « ${r.nom} » voit bien le réseau de ${ip}, mais aucun module n’y répond (ni Meshtastic port 4403, ni MeshCore port 5000). Le module est-il allumé, en Wi-Fi, et l’adresse est-elle la bonne ?` });
       const hote = agents.ajouterParIp(r.hote, ip, protocole === 'meshcore' ? 5000 : 4403, protocole);
       brancher(protocole, { agent: hote });
-      journal(`connexion par IP : ${ip} (${protocole}) par le relais « ${r.nom} »`);
+      journal(`IP connection: ${ip} (${protocole}) via the relay "${r.nom}"`);
       return res.json({ ok: true, protocole, via: r.nom, ecoute: enEcoute, texte: `${protocole === 'meshcore' ? 'Companion MeshCore' : 'Module Meshtastic'} ${ip} trouvé par le PC « ${r.nom.replace(/ · réseau local$/, '')} » : connexion en cours${enEcoute ? ', en écoute (en plus du module principal)' : ''}.` });
     }
     const anciens = agents.liste().filter((a) => !/^1\.([6-9]|\d\d)|^[2-9]\./.test(a.version || '') && a.version !== 'navigateur');
@@ -1373,7 +1373,7 @@ async function chercherModulesMdns() {
     const connus = sourceRadio.modules().modules || [];
     for (const m of derniersMdns) {
       const ex = connus.find((x) => x.hote === m.hote && x.port === m.port);
-      if (!ex) journal(`[mDNS] module Meshtastic trouvé : ${m.nom} (${m.hote}:${m.port})`);
+      if (!ex) journal(`[mDNS] Meshtastic module found: ${m.nom} (${m.hote}:${m.port})`);
       if (!ex || !ex.nom) sourceRadio.ajouterModule(m.hote, m.port, m.nom); // le nom choisi par l'administrateur reste
     }
   } catch (e) { journal('[mDNS]', e.message); }
@@ -2137,7 +2137,7 @@ app.get('/api/messages/recherche', (req, res) => {
       avant: String(req.query.avant || '').slice(0, 40), limite: Number(req.query.limite) || 100,
     }));
   } catch (e) {
-    journal('[Recherche] échec :', e.message);
+    journal('[Search] failed:', e.message);
     res.status(400).json({ erreur: 'Recherche impossible : essayez d’autres mots' });
   }
 });
@@ -2217,7 +2217,7 @@ app.post('/api/inscription', (req, res) => {
     const b = req.body || {};
     const statut = config.inscriptions === 'ouvertes' ? 'actif' : 'en_attente';
     const c = comptes.creer({ identifiant: b.identifiant, motDePasse: b.motDePasse, indicatif: b.indicatif, email: b.email }, 'membre', statut);
-    journal(`Inscription de ${c.identifiant}${statut === 'en_attente' ? ' (à valider)' : ''}`);
+    journal(`Sign-up from ${c.identifiant}${statut === 'en_attente' ? ' (pending approval)' : ''}`);
     if (statut === 'actif') ouvrirSession(req, res, c);
     else rafraichirEtat();
     res.json({ ok: true, enAttente: statut !== 'actif' });
@@ -2242,13 +2242,13 @@ app.post('/api/mot-de-passe/oubli', async (req, res) => {
       const trMail = (x) => (LANGUE_SERVEUR === 'en' ? require('./traduction').traduire(x) : x); // e-mail dans la langue du serveur
       await courriel.envoyer({ a: c.email, sujet: trMail('Carte live : nouveau mot de passe'), texte: [`Bonjour ${c.identifiant},`, '', `Une demande de nouveau mot de passe a été faite pour votre compte sur la carte ${courriel.adresseCarte()}.`, '', 'Pour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure, une seule fois) :', lien, '', 'Si vous n’avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.'].map(trMail).join('\n') });
       audit.noter(nomCompte(c), req.ip, 'mot de passe oublié', 'lien envoyé par e-mail', true);
-      journal(`Mot de passe oublié : lien envoyé par e-mail à ${c.identifiant}`);
+      journal(`Forgotten password: link emailed to ${c.identifiant}`);
       return res.json(reponse);
     } catch (e) { journal('[e-mail] envoi impossible, demande transmise aux administrateurs :', e.message); }
   }
   comptes.noterDemandeReinit(c.id);
   audit.noter(nomCompte(c), req.ip, 'mot de passe oublié', 'demande transmise aux administrateurs', true);
-  journal(`Mot de passe oublié : ${c.identifiant} demande un lien de réinitialisation (Gérer › Comptes)`);
+  journal(`Forgotten password: ${c.identifiant} requests a reset link (Manage > Accounts)`);
   res.json(reponse);
 });
 app.post('/api/mot-de-passe/reinitialiser', (req, res) => {
@@ -2257,7 +2257,7 @@ app.post('/api/mot-de-passe/reinitialiser', (req, res) => {
     const b = req.body || {};
     const c = comptes.reinitialiser(b.jeton, b.nouveau);
     audit.noter(nomCompte(c), req.ip, 'mot de passe réinitialisé', null, true);
-    journal(`Mot de passe réinitialisé : ${c.identifiant}`);
+    journal(`Password reset: ${c.identifiant}`);
     // Sans double authentification, la personne est connectée tout de suite ; avec, elle se connecte avec son code
     if (!c.deuxFacteurs) ouvrirSession(req, res, c);
     res.json({ ok: true, identifiant: c.identifiant, connecte: !c.deuxFacteurs });
@@ -2349,7 +2349,7 @@ app.post('/api/comptes/:id', (req, res) => {
     if (b.identifiant !== undefined || b.indicatif !== undefined || b.email !== undefined) {
       const avant = comptes.lister().find((c) => c.id === id);
       const c = comptes.modifierFiche(id, { identifiant: b.identifiant, indicatif: b.indicatif, email: b.email });
-      if (avant && avant.identifiant !== c.identifiant) journal(`Compte renommé : ${avant.identifiant} → ${c.identifiant}`);
+      if (avant && avant.identifiant !== c.identifiant) journal(`Account renamed: ${avant.identifiant} -> ${c.identifiant}`);
       audit.noter(nomCompte(utilisateur(req)), req.ip, 'fiche de compte', `${c.identifiant} modifiée`, true);
     }
     // Lien de nouveau mot de passe (24 h, usage unique), que l'administrateur transmet lui-même
@@ -2590,7 +2590,7 @@ function enregistrerReglagesEtRedemarrer(r, qui) {
   sansValeursEnv(r);
   // Écriture sûre (voir fichiers.js) : l'ancienne version est gardée en reglages.json.bak
   ecrireSur(config.fichierReglages, JSON.stringify(r, null, 1), { mode: 0o600 });
-  journal(`Réglages enregistrés par ${qui}, redémarrage du service…`);
+  journal(`Settings saved by ${qui}, restarting the service…`);
   setTimeout(() => process.exit(0), 1200); // Docker relance le conteneur (restart: unless-stopped)
 }
 
@@ -2607,8 +2607,8 @@ function preparerCodeInstallation() {
     try { ecrireSur(f, codeInstallationAuto, { mode: 0o600 }); } catch { /* lecture seule */ }
   }
   journal('==================================================================');
-  journal(`Installation : code d'installation ${codeInstallationAuto}`);
-  journal('À saisir dans la carte pour créer le compte administrateur (inutile depuis le réseau local).');
+  journal(`Installation: setup code ${codeInstallationAuto}`);
+  journal('Enter it in the map to create the administrator account (not needed from the local network).');
   journal('==================================================================');
 }
 setTimeout(preparerCodeInstallation, 1500);
@@ -2656,7 +2656,7 @@ app.post('/api/installation', (req, res) => {
   let c;
   try { c = comptes.creer(b.compte || {}, 'admin', 'actif'); } catch (e) { return res.status(400).json({ erreur: e.message }); }
   ouvrirSession(req, res, c);
-  journal(`Installation : compte administrateur « ${c.identifiant} » créé`);
+  journal(`Installation: administrator account "${c.identifiant}" created`);
   try { fs.unlinkSync(path.join(path.dirname(config.fichierBase), 'code-installation.txt')); } catch { /* aucun */ }
   codeInstallationAuto = null;
   const redemarrage = !!(r && Object.keys(b.reglages || {}).length);
@@ -2911,7 +2911,7 @@ app.delete('/api/noeuds/:num', (req, res) => {
   })();
   const nom = (n && (n.nom_long || n.nom_court)) || '!' + num.toString(16).padStart(8, '0');
   audit.noter(nomCompte(utilisateur(req)), req.ip, 'Meshtastic : nœud supprimé', `${nom} (!${num.toString(16).padStart(8, '0')})`, true);
-  journal(`nœud « ${nom} » supprimé par ${nomCompte(utilisateur(req))}`);
+  journal(`node "${nom}" deleted by ${nomCompte(utilisateur(req))}`);
   diffuser({ genre: 'noeud-supprime', num });
   res.json({ ok: nb > 0 });
 });
@@ -2926,7 +2926,7 @@ app.delete('/api/mc/noeuds/:cle', async (req, res) => {
   try { if (companion.etat().pret) { await companion.supprimerContact(cle); contact = 'retiré'; } else contact = 'companion non relié'; } catch (e) { contact = e.message; }
   for (const c of ecoutes.companions()) { try { if (c.etat().pret) await c.supprimerContact(cle); } catch { /* ignoré */ } }
   audit.noter(nomCompte(utilisateur(req)), req.ip, 'MeshCore : nœud supprimé', `${(n && n.nom) || cle.slice(0, 8)} (${cle.slice(0, 12)}…) · contact du companion : ${contact}`, true);
-  journal(`[MeshCore] nœud « ${(n && n.nom) || cle.slice(0, 8)} » supprimé par ${nomCompte(utilisateur(req))}`);
+  journal(`[MeshCore] node "${(n && n.nom) || cle.slice(0, 8)}" deleted by ${nomCompte(utilisateur(req))}`);
   diffuser({ genre: 'mc-supprime', cle });
   diffuser({ genre: 'mc-noeuds' });
   res.json({ ok, contact });
@@ -2963,7 +2963,7 @@ async function decouvrirMc() {
     return { ...v, nom: n ? n.nom : null, lat: n ? n.lat : null, lon: n ? n.lon : null, distanceKm: d };
   });
   decouverteMc = { heure: Date.now(), companion: moi.nom, liste: res };
-  journal(`[MeshCore] découverte : ${res.length} nœud(s) entendu(s) en direct par le companion`);
+  journal(`[MeshCore] discovery: ${res.length} node(s) heard directly by the companion`);
   planifierEtatMc(); diffuser({ genre: 'mc-noeuds' });
   return decouverteMc;
 }
@@ -3002,7 +3002,7 @@ app.get('/api/mc/companion/zone', async (req, res) => {
 });
 app.post('/api/mc/companion/zone', async (req, res) => {
   if (!exigerAdmin(req, res) || !exigerMc(res)) return;
-  try { const z = await companion.definirZone((req.body || {}).zone); journal(`[MeshCore] région par défaut du companion : ${z || 'aucune'} (${utilisateur(req).identifiant})`); res.json({ zone: z }); } catch (e) { res.status(400).json({ erreur: e.message }); }
+  try { const z = await companion.definirZone((req.body || {}).zone); journal(`[MeshCore] companion default region: ${z || 'none'} (${utilisateur(req).identifiant})`); res.json({ zone: z }); } catch (e) { res.status(400).json({ erreur: e.message }); }
 });
 app.post('/api/mc/companion/cli', async (req, res) => {
   if (!exigerAdmin(req, res) || !exigerMc(res)) return;
@@ -3010,7 +3010,7 @@ app.post('/api/mc/companion/cli', async (req, res) => {
   if (/^(erase|factory|set prv\.key|get prv\.key)/i.test(commande)) return res.status(400).json({ erreur: 'commande refusée depuis la carte' });
   try {
     const r = await companion.cliLocal(commande);
-    journal(`[MeshCore] commande sur le companion par ${utilisateur(req).identifiant} : ${commande.replace(/^(set (wifi\.pwd|pin))\s+.*/i, '$1 ••••')}`);
+    journal(`[MeshCore] companion command by ${utilisateur(req).identifiant}: ${commande.replace(/^(set (wifi\.pwd|pin))\s+.*/i, '$1 ••••')}`);
     res.json({ reponse: /^get wifi\.pwd/i.test(commande) ? '(masqué)' : r });
   } catch (e) { res.status(409).json({ erreur: e.message }); }
 });
@@ -3020,7 +3020,7 @@ let derniereDecouverteMc = 0;
 setInterval(() => {
   if (!config.meshcore.actif || !companion.etat().pret || Date.now() - derniereDecouverteMc < 24 * 3600000) return;
   derniereDecouverteMc = Date.now();
-  decouvrirMc().then(() => interrogerRegionsMc().catch(() => {})).catch((e) => journal('[MeshCore] découverte automatique :', e.message));
+  decouvrirMc().then(() => interrogerRegionsMc().catch(() => {})).catch((e) => journal('[MeshCore] automatic discovery:', e.message));
 }, 5 * 60000);
 
 // ---- Audit MeshCore : régions déclarées / relayées par les répéteurs, collisions d'identifiants courts ----
@@ -3052,7 +3052,7 @@ async function interrogerRegionsMc(cles) {
     await new Promise((ok) => setTimeout(ok, 3000)); // laisser respirer le canal
   }
   interrogationMc.enCours = false;
-  journal(`[MeshCore] régions demandées à ${liste.length} répéteur(s) : ${interrogationMc.resultats.filter((x) => x.ok).length} réponse(s)`);
+  journal(`[MeshCore] regions requested from ${liste.length} repeater(s): ${interrogationMc.resultats.filter((x) => x.ok).length} response(s)`);
   return interrogationMc;
 }
 app.get('/api/mc/audit/regions', (req, res) => {
@@ -3065,7 +3065,7 @@ app.post('/api/mc/audit/interroger', (req, res) => {
   if (interrogationMc.enCours) return res.status(409).json({ erreur: 'interrogation déjà en cours' });
   if (!companion.etat().pret) return res.status(409).json({ erreur: 'aucun companion prêt : reliez un companion' });
   const cles = Array.isArray((req.body || {}).cles) ? req.body.cles.map((x) => String(x).toUpperCase()).filter((x) => /^[0-9A-F]{64}$/.test(x)) : null;
-  interrogerRegionsMc(cles).catch((e) => { interrogationMc.enCours = false; journal('[MeshCore] interrogation des régions :', e.message); });
+  interrogerRegionsMc(cles).catch((e) => { interrogationMc.enCours = false; journal('[MeshCore] region query:', e.message); });
   res.json({ ok: true });
 });
 app.get('/api/mc/audit/collisions', (req, res) => {
@@ -3293,7 +3293,7 @@ function limiterDebit(ws, octetsParMinute) {
   ws.on('message', (d) => {
     if (Date.now() - fenetre > 60000) { fenetre = Date.now(); octets = 0; }
     octets += d.length || d.byteLength || 0;
-    if (octets > octetsParMinute) { journal(`passerelle coupée : débit trop élevé (${Math.round(octets / 1024)} Ko/min)`); try { ws.close(1008, 'débit trop élevé'); } catch { /* déjà */ } }
+    if (octets > octetsParMinute) { journal(`gateway cut off: throughput too high (${Math.round(octets / 1024)} KB/min)`); try { ws.close(1008, 'débit trop élevé'); } catch { /* déjà */ } }
   });
 }
 const { Duplex } = require('stream');
@@ -3328,7 +3328,7 @@ wssModule.on('connection', (ws, req) => {
     const hote = brancherModuleFlux(fluxWebSocket(ws), nom, source + ' (navigateur)', (req.socket.remoteAddress || '').replace(/^::ffff:/, ''), role, undefined, admin ? null : u.id, admin ? null : nomCompte(u));
     noterPasserelle(ws, hote, u, 'meshtastic', role, source);
     if (!admin) audit.noter(nomCompte(u), (req.socket.remoteAddress || '').replace(/^::ffff:/, ''), 'passerelle reliée', `radio « ${base} » (${source})`);
-  } catch (e) { journal('passerelle refusée :', e.message); try { ws.close(1008, String(e.message).slice(0, 100)); } catch { /* déjà */ } }
+  } catch (e) { journal('gateway rejected:', e.message); try { ws.close(1008, String(e.message).slice(0, 100)); } catch { /* déjà */ } }
 });
 // Module Meshtastic déjà ouvert (page web ou agent 1.7 « direct ») : principal tant que le flux reste ouvert, puis
 // retour au module utilisé avant ; ou passerelle d'écoute en plus du principal
@@ -3487,7 +3487,7 @@ function crisePaquet(evt) {
       const qui = `${nomNoeudServeur(de)}${evt.canal ? ` (canal ${evt.canal})` : ''}`, txt = String(evt.texte).replace(/\u0007/g, '🔔').slice(0, 200);
       urgence.noter({ cle: `msg:${de}:${evt.idPaquet}`, type: 'message', niveau: concerne ? 'critique' : 'attention', texte: concerne ? `Message de détresse de ${qui} : ${txt}` : `Message de détresse possible de ${qui} (nœud hors zone, expéditeur non vérifiable) : ${txt}`, noeud: de });
     }
-  } catch (e) { if (modulesCrisePrets || !(e instanceof ReferenceError)) journal('[Secteurs]', e.message); } // pas encore créés au démarrage
+  } catch (e) { if (modulesCrisePrets || !(e instanceof ReferenceError)) journal('[Sectors]', e.message); } // not yet created at startup
 }
 
 // ---- MQTT -----------------------------------------------------------------
@@ -3575,7 +3575,7 @@ function messageMc(topic, message) {
 }
 clientMqtt.on('connect', () => {
   statsMqtt.depuis = Date.now();
-  journal(`MQTT connecté à ${config.mqtt.url.replace(/\/\/[^@]*@/, '//')}, abonnement à ${sujets.join(', ')}`);
+  journal(`MQTT connected to ${config.mqtt.url.replace(/\/\/[^@]*@/, '//')}, subscribed to ${sujets.join(', ')}`);
   clientMqtt.subscribe(sujets, { qos: 0 });
   diffuser({ genre: 'mqtt', connecte: true });
 });
@@ -3598,7 +3598,7 @@ const brokersSup = config.mqtt.brokers.map((b) => {
   const etatB = { url: b.url.replace(/\/\/[^@]*@/, '//'), racine: b.racine || config.mqtt.racine, connecte: false, depuis: null, messages: 0, derniereErreur: null };
   const c = mqtt.connect(b.url, { clientId: 'carte-live-' + crypto.randomBytes(3).toString('hex'), reconnectPeriod: 10000, rejectUnauthorized: !config.mqtt.tlsNonVerifie });
   const sujetsB = [etatB.racine + '/#', ...(config.meshcore.actif ? [config.meshcore.racine + '/#'] : [])];
-  c.on('connect', () => { Object.assign(etatB, { connecte: true, depuis: Date.now() }); journal(`MQTT supplémentaire connecté à ${etatB.url}, abonnement à ${sujetsB.join(', ')}`); c.subscribe(sujetsB, { qos: 0 }); });
+  c.on('connect', () => { Object.assign(etatB, { connecte: true, depuis: Date.now() }); journal(`Additional MQTT connected to ${etatB.url}, subscribed to ${sujetsB.join(', ')}`); c.subscribe(sujetsB, { qos: 0 }); });
   c.on('close', () => { etatB.connecte = false; etatB.depuis = null; });
   c.on('error', (e) => { etatB.derniereErreur = { message: e.message, heure: Date.now() }; });
   c.on('message', (topic, message) => { etatB.messages++; traiterMessageMqtt(topic, message); });
@@ -3798,8 +3798,8 @@ function rafraichirEtat() {
   if (passerelle) { try { dernieresAlertes = [...dernieresAlertes, ...passerelle.alertes()]; } catch (e) { journal('[Passerelle]', e.message); } }
   try { dernieresAlertes = [...dernieresAlertes, ...alertesServices()]; } catch (e) { journal('alertes des services :', e.message); }
   try { dernieresAlertes = [...dernieresAlertes, ...lorawan.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[LoRaWAN]', e.message); }
-  try { dernieresAlertes = [...dernieresAlertes, ...rivieres.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Rivières]', e.message); } // pas encore créé au démarrage
-  try { if (!fonctionMasquee('feux')) dernieresAlertes = [...dernieresAlertes, ...feux.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Feux]', e.message); } // pas encore créé au démarrage
+  try { dernieresAlertes = [...dernieresAlertes, ...rivieres.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Rivers]', e.message); } // not yet created at startup
+  try { if (!fonctionMasquee('feux')) dernieresAlertes = [...dernieresAlertes, ...feux.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Wildfires]', e.message); } // not yet created at startup
   try { dernieresAlertes = [...dernieresAlertes, ...secteursAlerte.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Secteurs]', e.message); }
   try {
     if (urgence.actif()) {
@@ -3824,7 +3824,7 @@ function diffuserEtatMc() {
 function planifierEtatMc() { if (!minuterieEtatMc) minuterieEtatMc = setTimeout(() => { minuterieEtatMc = null; diffuserEtatMc(); }, 15000); } // statuts d'observateurs fréquents : au plus toutes les 15 s
 setInterval(diffuserEtatMc, 30000);
 const sourceMM = creerSourceMeshMonitor(stockage, config, () => { rafraichirEtat(); diffuser({ genre: 'statut' }); });
-if (sourceMM) journal(`Source MeshMonitor activée : ${config.meshmonitor.url}`);
+if (sourceMM) journal(`MeshMonitor source enabled: ${config.meshmonitor.url}`);
 // Archive PostgreSQL facultative (POSTGRES_URL) : copie de tout le trafic, sans limite de durée
 const archivePg = require('./postgres').creerArchivePostgres(config, stockage, journal);
 app.get('/api/postgres', (req, res) => { if (!estAdmin(req)) return res.status(401).json({ erreur: 'Connexion admin requise' }); res.set('Cache-Control', 'no-store').json(archivePg.etat()); });
@@ -3861,7 +3861,7 @@ const companion = creerCompanion(config, {
       if (sortie) diffuserSortieMc(sortie);
       const c = companion.etat();
       if (obs.observateur && config.meshcore.republier) publicateurMc.publier(obs, decoderPaquetMc(obs.brut), c);
-    } catch (e) { journal('[MeshCore] observation non traitée :', e.message); }
+    } catch (e) { journal('[MeshCore] unhandled observation:', e.message); }
   },
   surContacts: (liste) => { for (const ct of liste) reseauMc.importerContact(ct); planifierEtatMc(); diffuser({ genre: 'mc-noeuds' }); },
   // Canaux du companion : leurs messages sont déchiffrés aussi (en plus de ceux des réglages)
@@ -3916,13 +3916,13 @@ function fabriquerCompanionEcoute({ cible, nom }) {
   let inst = null;
   inst = creerCompanion(config, {
     agents,
-    journal: (...a) => journal(`[MeshCore · écoute ${nom || ''}]`, ...a),
+    journal: (...a) => journal(`[MeshCore · listening ${nom || ''}]`, ...a),
     surObservation: (obs) => {
       try {
         const sortie = reseauMc.integrer(obs);
         if (sortie) diffuserSortieMc(sortie);
         if (obs.observateur && config.meshcore.republier && inst) publicateurMc.publier(obs, decoderPaquetMc(obs.brut), inst.etat());
-      } catch (e) { journal('[MeshCore] observation non traitée :', e.message); }
+      } catch (e) { journal('[MeshCore] unhandled observation:', e.message); }
     },
     surContacts: (liste) => { for (const ct of liste) reseauMc.importerContact(ct); planifierEtatMc(); diffuser({ genre: 'mc-noeuds' }); },
     surCanaux: () => majCanauxMc(),
@@ -4037,7 +4037,7 @@ const equipes = require('./equipes').creerEquipes({ config, administration, jour
   },
   surZone: (id, zone, auteur) => secteursAlerte.zoneEquipe(id, zone, auteur),
   secteursDe: (id) => secteursAlerte.resumeEquipe(id),
-  surSuppression: (id) => { const n = secteursAlerte.equipeSupprimee(id); if (n) { journal(`[Secteurs] ${n} secteur(s) désactivé(s) : équipe supprimée`); planifierRafraichir(); } },
+  surSuppression: (id) => { const n = secteursAlerte.equipeSupprimee(id); if (n) { journal(`[Sectors] ${n} sector(s) disabled: team deleted`); planifierRafraichir(); } },
   nomDe: (n) => { const r = reqNomSig.get(n >>> 0); return r && (r.nom_long || r.nom_court); }, positionDe: (num) => { try { const r = reqPosEquipe.get(num >>> 0); return r && r.lat != null ? { lat: r.lat, lon: r.lon, heure: r.heure_position || 0 } : null; } catch { return null; } } });
 // ---- Jeux de canaux (carte) et passerelles des membres ---------------------------------------------------
 // Une communauté décrit les canaux que ses membres doivent avoir ; un membre qui relie sa radio depuis son navigateur
@@ -4130,7 +4130,7 @@ app.delete('/api/equipes/:id', routeEquipe((req, b, a) => equipes.supprimer(req.
 app.get('/api/equipes/:id/export', routeEquipe((req, b, a) => {
   const x = equipes.exporter(req.params.id);
   audit.noter(a, req.ip, 'Équipes : clé exportée', `canal « ${x.nom} » (empreinte ${x.empreinte})`, true);
-  journal(`[Équipes] clé du canal « ${x.nom} » exportée par ${a}`);
+  journal(`[Teams] channel key "${x.nom}" exported by ${a}`);
   return x;
 }));
 const reqNomSig = stockage.db.prepare('SELECT nom_court, nom_long FROM noeuds WHERE num = ?');
@@ -4167,9 +4167,9 @@ reseauMc.ecouterPositions((p) => secteursAlerte.position('mc:' + p.cle, { lat: p
   const m = equipes.zonesAMigrer();
   let ok = true;
   for (const z of m.liste) {
-    try { secteursAlerte.zoneEquipe(z.id, z.zone, 'reprise automatique'); journal(`[Secteurs] zone de sécurité de l’équipe « ${z.nom} » reprise en secteur d’alerte`); } catch (e) { ok = false; journal('[Secteurs] zone de sécurité non reprise :', e.message); }
+    try { secteursAlerte.zoneEquipe(z.id, z.zone, 'reprise automatique'); journal(`[Sectors] team "${z.nom}" safety zone resumed as alert sector`); } catch (e) { ok = false; journal('[Sectors] safety zone not resumed:', e.message); }
   }
-  if (m.liste.length && ok && !m.valider()) journal('[Secteurs] zones de sécurité reprises, mais le fichier des équipes n’a pas pu être mis à jour : elles seront reprises de nouveau au prochain démarrage (secteur existant mis à jour, pas dupliqué)');
+  if (m.liste.length && ok && !m.valider()) journal('[Sectors] safety zones resumed, but the teams file could not be updated: they will be resumed again at the next startup (existing sector updated, not duplicated)');
 }
 // ---- Mode urgence : configuration de crise de la carte, voir urgence.js ----------------------------------------
 const urgence = require('./urgence').creerUrgence({ config, journal, diffuser: diffuserMembres });
@@ -4569,7 +4569,7 @@ app.post('/api/maj', async (req, res) => {
   if (n && !(req.body || {}).forcer) return res.status(409).json({ erreur: `${n} programmation(s) à distance en cours : attendez la fin, ou forcez (elles seront interrompues)`, taches: n });
   try {
     await appelMaj('POST', '/mettre-a-jour');
-    journal(`[Mise à jour] lancée par ${u.identifiant} (v${VERSION} → ${majDispo.version || 'dernière image'})`);
+    journal(`[Update] started by ${u.identifiant} (v${VERSION} -> ${majDispo.version || 'latest image'})`);
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ erreur: e.message }); }
 });
@@ -4657,7 +4657,7 @@ app.get('/api/sauvegarde-complete', (req, res) => {
   try { stockage.db.exec(`VACUUM INTO '${copie.replace(/'/g, "''")}'`); } catch (e) { return res.status(500).json({ erreur: 'copie de la base impossible : ' + e.message }); }
   const base = path.basename(config.fichierBase);
   const exclus = ['mnt*.bin', 'mnt*.json', 'sommets-osm*.json', 'acces-sommets*.json', 'communes*.json', 'realisme*.json', 'firmware', 'sauvegardes', '*.part', base, base + '-wal', base + '-shm', 'maj-jeton.txt', 'restauration-en-attente', 'avant-restauration-*', 'restauration.tar.gz', '*.tmp', '*.bak'];
-  journal(`[Sauvegarde] sauvegarde complète téléchargée par ${utilisateur(req).identifiant}`);
+  journal(`[Backup] full backup downloaded by ${utilisateur(req).identifiant}`);
   res.set('Content-Type', 'application/gzip').set('Content-Disposition', `attachment; filename="carte-live-complete-${new Date().toISOString().slice(0, 10)}.tar.gz"`);
   const { spawn } = require('child_process');
   // La copie de la base reprend son nom d'origine dans l'archive
@@ -4695,7 +4695,7 @@ app.post('/api/restauration-complete', (req, res) => {
       fs.renameSync(f + '.part', f);
       const r = require('./restauration').preparer(f, d, path.basename(config.fichierBase));
       fs.unlinkSync(f);
-      journal(`[Restauration] sauvegarde complète reçue (${Math.round(taille / 1048576)} Mo, ${r.fichiers} fichiers) par ${estAdmin(req) ? utilisateur(req).identifiant : 'l’installation'} : redémarrage`);
+      journal(`[Restore] full backup received (${Math.round(taille / 1048576)} MB, ${r.fichiers} files) by ${estAdmin(req) ? utilisateur(req).identifiant : 'the installer'}: restarting`);
       res.json({ ok: true, fichiers: r.fichiers, redemarrage: true });
       setTimeout(() => process.exit(0), 1500); // Docker relance le conteneur, qui applique la restauration
     } catch (e) { try { fs.unlinkSync(f); } catch { /* déjà */ } res.status(400).json({ erreur: e.message }); }
@@ -4711,7 +4711,7 @@ app.post('/api/maj/auto', (req, res) => {
   const b = req.body || {};
   majAuto = { actif: !!b.actif, heure: Math.min(23, Math.max(0, Number.isFinite(Number(b.heure)) ? Math.round(Number(b.heure)) : 4)) };
   try { ecrireSur(fMajAuto, JSON.stringify(majAuto)); } catch (e) { return res.status(500).json({ erreur: e.message }); }
-  journal(`[Mise à jour] automatique ${majAuto.actif ? 'activée à ' + majAuto.heure + ' h' : 'désactivée'} par ${utilisateur(req).identifiant}`);
+  journal(`[Update] automatic update ${majAuto.actif ? 'enabled at ' + majAuto.heure + 'h' : 'disabled'} by ${utilisateur(req).identifiant}`);
   res.json(majAuto);
 });
 let dernierEssaiMajAuto = 0;
@@ -4721,9 +4721,9 @@ setInterval(async () => {
   if (h !== majAuto.heure) return;
   await verifierDerniereVersion();
   if (!infosVersion().majDisponible) return;
-  if (tachesEnCours()) { journal('[Mise à jour] automatique reportée : programmation à distance en cours'); return; }
+  if (tachesEnCours()) { journal('[Update] automatic update postponed: remote programming in progress'); return; }
   dernierEssaiMajAuto = Date.now();
-  try { await appelMaj('POST', '/mettre-a-jour'); journal(`[Mise à jour] automatique lancée (v${VERSION} → ${majDispo.version})`); } catch (e) { journal('[Mise à jour] automatique impossible :', e.message); }
+  try { await appelMaj('POST', '/mettre-a-jour'); journal(`[Update] automatic update started (v${VERSION} -> ${majDispo.version})`); } catch (e) { journal('[Update] automatic update failed:', e.message); }
 }, 10 * 60000).unref();
 // ---- Signalements : événement posé sur la carte (route inondée…) et diffusé en LoRa (membres) ----
 const signalements = require('./signalements').creerSignalements({
@@ -4751,7 +4751,7 @@ app.post('/api/fonctions-masquees', (req, res) => {
   if (!l) return res.status(400).json({ erreur: 'Liste attendue' });
   fonctionsMasquees = new Set(l);
   try { ecrireSur(fFonctionsMasquees, JSON.stringify([...fonctionsMasquees])); } catch (e) { return res.status(500).json({ erreur: e.message }); }
-  journal(`Fonctions masquées par ${nomCompte(utilisateur(req))} : ${l.join(', ') || 'aucune'}`);
+  journal(`Features hidden by ${nomCompte(utilisateur(req))}: ${l.join(', ') || 'none'}`);
   diffuser({ genre: 'fonctions-masquees', masquees: masqueesEffectives() });
   res.json({ masquees: [...fonctionsMasquees] });
 });
@@ -5207,7 +5207,7 @@ app.post('/api/historique/compacter', (req, res) => {
   try { res.json(historique.compacter()); } catch (e) { res.status(500).json({ erreur: e.message }); }
 });
 
-{ const m = sourceRadio.modules(); journal(m.actif ? `Module radio actif : ${m.actif.hote}:${m.actif.port}` : 'Aucun module radio actif (choix depuis la carte, onglet Réseau)'); }
+{ const m = sourceRadio.modules(); journal(m.actif ? `Active radio module: ${m.actif.hote}:${m.actif.port}` : 'No active radio module (choose one from the map, Network tab)'); }
 setTimeout(rafraichirEtat, 2000);
 
 // Purge horaire : la purge Meshtastic avance par lots (la carte reste réactive), puis MeshCore et le nettoyage
@@ -5221,22 +5221,22 @@ async function purgeHoraire() {
 setInterval(() => purgeHoraire().then(({ n, dureeS }) => {
   // Compteurs séparés : un broker peut ne porter que du MeshCore (Meshtastic « 0 traité » est alors normal)
   const mcR = compteurMc.recusMqtt || 0;
-  journal(`Purge : ${n} lignes de plus de ${config.retentionJours} jours supprimées · MQTT Meshtastic : ${compteur.recus - mcR} reçus, ${compteur.decodes} traités, ${compteur.erreurs} erreurs${config.meshcore.actif ? ` · MeshCore : ${mcR} reçus, ${compteurMc.observations} observations gardées, ${compteurMc.horsPerimetre || 0} hors périmètre` : ''} (depuis le démarrage), purge en ${dureeS} s`);
+  journal(`Purge: ${n} rows older than ${config.retentionJours} days deleted · Meshtastic MQTT: ${compteur.recus - mcR} received, ${compteur.decodes} processed, ${compteur.erreurs} errors${config.meshcore.actif ? ` · MeshCore: ${mcR} received, ${compteurMc.observations} observations kept, ${compteurMc.horsPerimetre || 0} out of range` : ''} (since startup), purge took ${dureeS} s`);
 }).catch((e) => journal('Purge impossible :', e.message)), 3600000);
 stockage.purger(config.retentionJours, config.messagesRetentionJours).catch((e) => journal('Purge impossible :', e.message));
 setTimeout(() => reseauMc.purger(config.retentionJours, config.meshcore.retentionPaquetsJours), 60000);
 {
   const n = reseau.nettoyer();
-  if (n.positions || n.liens) journal(`Nettoyage : ${n.positions} position(s) invalide(s), ${n.liens} lien(s) impossible(s) supprimés`);
+  if (n.positions || n.liens) journal(`Cleanup: ${n.positions} invalid position(s), ${n.liens} impossible link(s) removed`);
 }
 
-serveur.listen(config.port, () => journal(`Carte live Meshtastic à l'écoute sur le port ${config.port}`));
+serveur.listen(config.port, () => journal(`Live Mesh Map listening on port ${config.port}`));
 
 // Filet de sécurité : une promesse rejetée sans traitement ne doit jamais arrêter la carte (elle redémarrait en boucle)
-process.on('unhandledRejection', (e) => { console.error(new Date().toISOString(), '[Erreur non traitée]', e && e.stack ? e.stack : e); });
+process.on('unhandledRejection', (e) => { console.error(new Date().toISOString(), '[Unhandled error]', e && e.stack ? e.stack : e); });
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    journal('Arrêt…');
+    journal('Stopping…');
     try { secteursAlerte.arreter(); urgence.arreter(); } catch { /* rien à enregistrer */ }
     try { winlink.arreter(); } catch { /* rien à enregistrer */ }
     publicateurMc.fermer();

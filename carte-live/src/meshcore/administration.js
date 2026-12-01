@@ -210,7 +210,7 @@ function creerAdministrationMc(config, companion, reseauMc, journal, surFin = ()
       taches.set(t.id, t);
     }
     if (!aReprendre.length) return;
-    journal(`${aReprendre.length} tâche(s) MeshCore interrompue(s) : reprise dès que le companion est relié`);
+    journal(`${aReprendre.length} MeshCore task(s) interrupted: resuming as soon as the companion is connected`);
     const debut = Date.now();
     const attente = setInterval(() => {
       if (companion.etat().pret) { clearInterval(attente); for (const t of aReprendre) file.push(t); setImmediate(suivante); }
@@ -465,7 +465,7 @@ function creerAdministrationMc(config, companion, reseauMc, journal, surFin = ()
             etape(t, n.cle, l.length ? l.map((m) => `${LIB[m.type] || m.type}${m.canal > 1 ? ' (canal ' + m.canal + ')' : ''} ${typeof m.valeur === 'object' ? JSON.stringify(m.valeur) : String(m.valeur).replace('.', ',')} ${m.unite}`.trim()).join(' · ') : 'aucune mesure renvoyée');
             const v = l.find((m) => m.type === 'tension' && m.canal === 1);
             if (v) reseauMc.noterEtat(n.cle, { batterieMv: Math.round(v.valeur * 1000) });
-            for (const f of ecouteursTelemetrie) { try { f(n.cle, l); } catch (e) { journal('télémétrie :', e.message); } }
+            for (const f of ecouteursTelemetrie) { try { f(n.cle, l); } catch (e) { journal('telemetry:', e.message); } }
             break;
           }
           case 'verifier': await lireConfig(t, n, elements); break;
@@ -548,7 +548,7 @@ function creerAdministrationMc(config, companion, reseauMc, journal, surFin = ()
     if (t.arret) { t.statut = 'annule'; t.fin = Date.now(); sauverTaches(); return suivante(); }
     enCours = t;
     t.statut = 'en_cours'; t.debut = Date.now();
-    journal(`tâche MeshCore ${t.type} sur ${t.cles.length} nœud(s) (${t.auteur})`);
+    journal(`MeshCore task ${t.type} on ${t.cles.length} node(s) (${t.auteur})`);
     let limite = null;
     try {
       const travail = executer(t);
@@ -579,7 +579,7 @@ function creerAdministrationMc(config, companion, reseauMc, journal, surFin = ()
         const err = [...t.etapes].reverse().find((e) => !e.ok && (e.cle === c || e.cle == null));
         return `${nom(c)} ${t.arret ? 'arrêtée' : 'échec'}${err ? ' : ' + String(err.texte).split('\n')[0].slice(0, 140) : ''}`;
       });
-      journal(`tâche MeshCore ${t.type} terminée (${t.auteur}) : ${bilan.join(' · ')}${t.cles.length > 12 ? ` · … ${t.cles.length - 12} autre(s)` : ''}`);
+      journal(`MeshCore task ${t.type} finished (${t.auteur}): ${bilan.join(' · ')}${t.cles.length > 12 ? ` · … ${t.cles.length - 12} more` : ''}`);
     }
     // « Insister » : les nœuds en échec passager sont repris toutes les 10 min, pendant 2 h au plus
     const aReprendre = t.insister && !t.arret ? t.cles.filter((c) => { const r = t.resultats[c]; return !r || (!r.ok && !r.definitif); }) : [];
@@ -620,7 +620,7 @@ function creerAdministrationMc(config, companion, reseauMc, journal, surFin = ()
     const cibles = reseauMc.surveilles(Object.keys(motsDePasse))
       .sort((a, b) => (motsDePasse[b.cle] ? 2 : contacts.has(b.cle) ? 1 : 0) - (motsDePasse[a.cle] ? 2 : contacts.has(a.cle) ? 1 : 0) || (b.dernier_vu || 0) - (a.dernier_vu || 0))
       .slice(0, config.meshcore.supervisionMax).map((n) => n.cle);
-    if (cibles.length) { journal(`supervision : état de ${cibles.length} répéteur(s)`); lancer('statut', cibles, {}, 'supervision'); }
+    if (cibles.length) { journal(`monitoring: status of ${cibles.length} repeater(s)`); lancer('statut', cibles, {}, 'supervision'); }
   }, 60000);
   // Traces de nuit (vers 3 h) vers les répéteurs surveillés : SNR de chaque liaison, suivi dans le temps
   let derniereTraceNuit = 0;
@@ -629,7 +629,7 @@ function creerAdministrationMc(config, companion, reseauMc, journal, surFin = ()
     if (h !== 3 || enCours || file.length || !companion.etat().pret || Date.now() - derniereTraceNuit < 20 * 3600000) return;
     derniereTraceNuit = Date.now();
     const cibles = reseauMc.surveilles(Object.keys(motsDePasse)).filter((n) => n.role === 'repeteur').slice(0, config.meshcore.supervisionMax).map((n) => n.cle);
-    if (cibles.length) { journal(`traces de nuit vers ${cibles.length} répéteur(s)`); lancer('tracer', cibles, {}, 'supervision'); }
+    if (cibles.length) { journal(`night traces to ${cibles.length} repeater(s)`); lancer('tracer', cibles, {}, 'supervision'); }
   }, 5 * 60000);
 
   // ---- Modèles de réglages MeshCore (créés depuis un répéteur ou à la main), appliqués à plusieurs nœuds ----

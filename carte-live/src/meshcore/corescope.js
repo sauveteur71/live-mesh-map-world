@@ -128,7 +128,7 @@ function creerCoreScope({ sources = [], intervalleS = 20, maxParMinute = 60, int
           heure: Number.isFinite(h) && Math.abs(h - Date.now()) < 6 * 3600000 ? h : Date.now(), via: 'corescope',
         });
         if (sortie) { e.integres++; nb++; e.dernierPaquet = Date.now(); }
-      } catch (err) { journal(`CoreScope ${e.hote} : paquet non traité (${err.message})`); }
+      } catch (err) { journal(`CoreScope ${e.hote}: packet not processed (${err.message})`); }
     }
     return nb;
   }
@@ -157,7 +157,7 @@ function creerCoreScope({ sources = [], intervalleS = 20, maxParMinute = 60, int
     if (!arrete || !etats.length) return;
     arrete = false;
     etats.forEach((e, i) => { e.minuteur = setTimeout(() => tour(e), 2000 + i * 3000); });
-    journal(`CoreScope : ${etats.map((e) => e.hote + (e.regions.length ? ` (${e.regions.join(', ')})` : '')).join(' · ')}, toutes les ${intervalleS} s, ${maxParMinute} paquets/min au plus par source`);
+    journal(`CoreScope: ${etats.map((e) => e.hote + (e.regions.length ? ` (${e.regions.join(', ')})` : '')).join(' · ')}, every ${intervalleS} s, at most ${maxParMinute} packets/min per source`);
   }
   function arreter() { arrete = true; for (const e of etats) clearTimeout(e.minuteur); }
   function etat() {

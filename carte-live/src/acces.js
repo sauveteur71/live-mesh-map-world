@@ -103,14 +103,14 @@ function creerAcces(dossier, journal, suffixe = '') {
       const manquants = points.filter((p) => !p.acces);
       etat.total = points.length; etat.faits = points.length - manquants.length; etat.erreur = null;
       if (!manquants.length) return;
-      journal(`[Accès] recherche des voies d'accès de ${manquants.length} point(s) haut(s)…`);
+      journal(`[Access] looking up access routes for ${manquants.length} high point(s)…`);
       for (let k = 0; k < manquants.length; k += 25) {
         if (arrete) break;
         const lot = manquants.slice(k, k + 25);
         let voies;
         try { voies = await requete(lot); } catch (e) {
           etat.erreur = e.message;
-          journal(`[Accès] Overpass indisponible (${e.message}), nouvel essai dans 10 min`);
+          journal(`[Access] Overpass unavailable (${e.message}), retrying in 10 min`);
           if (!arrete) setTimeout(() => completer(points, apres).catch(() => {}), 10 * 60000);
           break;
         }
@@ -121,7 +121,7 @@ function creerAcces(dossier, journal, suffixe = '') {
         await new Promise((r) => setTimeout(r, 4000));
       }
       const n = (t) => points.filter((p) => p.acces && p.acces.type === t).length;
-      journal(`[Accès] ${etat.faits}/${points.length} points évalués : voiture ${n('voiture')}, 4×4 ${n('4x4')}, à pied ${n('pied')}, hors chemin ${n('aucun')}`);
+      journal(`[Access] ${etat.faits}/${points.length} points evaluated: car ${n('voiture')}, 4x4 ${n('4x4')}, on foot ${n('pied')}, off-trail ${n('aucun')}`);
     } finally { enCours = false; }
   }
 

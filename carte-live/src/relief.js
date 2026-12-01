@@ -187,7 +187,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
   const SEUIL_AVERTISSEMENT = RELIEF_RAM_AVERTISSEMENT_SEUIL;
   if (SEUIL_AVERTISSEMENT > 0 && nLat * nLon > SEUIL_AVERTISSEMENT) {
     const { go } = estimerRam(nLat * nLon);
-    journal(`[Relief] zone très étendue (≈ ${Math.round(nLat * nLon * aireCelleKm2).toLocaleString('fr')} km² à 250 m de résolution) : ${go} Go de RAM recommandés (plus qu'un Raspberry Pi d'entrée de gamme).`);
+    journal(`[Relief] very large zone (≈ ${Math.round(nLat * nLon * aireCelleKm2).toLocaleString('fr')} km² at 250 m resolution): ${go} GB of RAM recommended (more than an entry-level Raspberry Pi).`);
   }
 
   const realisme = creerRealisme(dossier, journal, suffixe, emprise);
@@ -248,10 +248,10 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
     let z = new Float32Array(total).fill(NaN);
     const TAILLE = 4900;
     if (monde) {
-      journal(`[Relief] téléchargement du relief Copernicus GLO-30 : ${nLat} × ${nLon} points (pas 250 m)…`);
+      journal(`[Relief] downloading Copernicus GLO-30 relief: ${nLat} x ${nLon} points (250 m step)…`);
       z = await grilleCopernicus({ sud: emprise.sud, ouest: emprise.ouest, pasLat, pasLon, nLat, nLon }, (p) => { etat.progression = p; }, () => arrete, journal);
     } else {
-    journal(`[Relief] téléchargement du MNT IGN : ${nLat} × ${nLon} points (pas 250 m)…`);
+    journal(`[Relief] downloading IGN DEM: ${nLat} x ${nLon} points (250 m step)…`);
     // Trois blocs demandés en même temps au service altimétrique (≈ 3 fois plus rapide, sans le surcharger)
     let faits = 0;
     const bloc = async (debut) => {
@@ -317,7 +317,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
       Z = z;
       const e = g.etat();
       etat.approx = { resolutionKm: e.resolutionKm, source: e.source };
-      journal(`[Relief] ${codeDep} : relief approximatif (≈ ${e.resolutionKm} km) en attendant le relief précis`);
+      journal(`[Relief] ${codeDep}: approximate relief (≈ ${e.resolutionKm} km) while precise relief loads`);
       return true;
     } catch (e) { journal('[Relief] relief grossier illisible :', e.message); return false; }
   }
@@ -330,7 +330,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
         const b = fs.readFileSync(fMnt);
         Z = new Float32Array(b.buffer, b.byteOffset, b.length / 4);
         precis = true;
-        journal(`[Relief] MNT chargé depuis le disque (${nLat} × ${nLon})`);
+        journal(`[Relief] DEM loaded from disk (${nLat} x ${nLon})`);
       }
     } catch { /* pas de cache */ }
     calculerMasque();
@@ -347,7 +347,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
     }
     etat.mnt = 'pret';
     etat.progression = 100;
-    journal(`[Relief] MNT prêt : ${nbZone} cellules dans le département (${Math.round(nbZone * aireCelleKm2)} km²)`);
+    journal(`[Relief] DEM ready: ${nbZone} cells in the department (${Math.round(nbZone * aireCelleKm2)} km²)`);
   }
   function calculerMasque() {
     masque = new Uint8Array(nLat * nLon);
@@ -402,7 +402,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
       if (fs.existsSync(fSommets)) break;
       await new Promise((r) => setTimeout(r, 20000));
     }
-    journal('[Relief] sommets OSM indisponibles (' + (derniere ? derniere.message : 'arrêt') + '), utilisation du cache');
+    journal('[Relief] OSM summits unavailable (' + (derniere ? derniere.message : 'stopped') + '), using the cache');
     try { const l = lireJson(fSommets).liste; etat.sommetsOsm = 'cache'; return l; } catch { etat.sommetsOsm = 'absent'; return []; }
   }
 
@@ -426,7 +426,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
       }
       s.commune = cache[cle] || null;
     }
-    if (nouveaux) { try { ecrireSur(fCommunes, JSON.stringify(cache)); } catch { /* ignore */ } journal(`[Relief] communes des points hauts : ${nouveaux} recherchées`); }
+    if (nouveaux) { try { ecrireSur(fCommunes, JSON.stringify(cache)); } catch { /* ignore */ } journal(`[Relief] high-point municipalities: ${nouveaux} looked up`); }
   }
 
   function dominance(i, j, rayon) {
@@ -471,10 +471,10 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
     liste.forEach((s, k) => { s.id = k; s.dansZone = dansDepartement(s.lat, s.lon); });
     sommets = liste;
     nommerCommunes(liste); // en arrière-plan
-    acces.completer(liste.filter((x) => x.dansZone || distanceAuDepartement(x) < 10000)).catch((e) => journal('[Accès] erreur :', e.message));
+    acces.completer(liste.filter((x) => x.dansZone || distanceAuDepartement(x) < 10000)).catch((e) => journal('[Access] error:', e.message));
     realisme.completer(liste.filter((x) => x.dansZone || distanceAuDepartement(x) < 10000)).catch((e) => journal('[Sites] erreur :', e.message));
     etat.sommets = liste.length;
-    journal(`[Relief] ${liste.length} points hauts (${osm.length} sommets OSM, ${liste.filter((s) => s.source === 'mnt').length} détectés dans le relief)`);
+    journal(`[Relief] ${liste.length} high points (${osm.length} OSM summits, ${liste.filter((s) => s.source === 'mnt').length} detected in the relief)`);
   }
 
   // ---- Modèle de propagation ------------------------------------------------------
@@ -506,7 +506,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
       exemples: ecarts.slice(0, 40),
       date: Date.now(),
     };
-    journal(`[Relief] calibration : ${ecarts.length} liaisons mesurées, écart médian modèle − mesure ${med == null ? '?' : med.toFixed(1)} dB → pertes d'environnement ${calibration.perteEnvironnementDb ?? 'par défaut'} dB`);
+    journal(`[Relief] calibration: ${ecarts.length} measured links, median model - measurement gap ${med == null ? '?' : med.toFixed(1)} dB -> environment losses ${calibration.perteEnvironnementDb ?? 'default'} dB`);
   }
 
   function parametres(opts = {}) {
@@ -717,7 +717,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
       };
       etat.classement = 'pret';
       etat.maj = Date.now();
-      journal(`[Relief] classement de ${candidats.length} sites en ${classement.dureeSecondes} s : réseau actuel ${classement.reseauActuel.pct} %, plan de ${choisis.length} sites → ${choisis.length ? classement.plan[choisis.length - 1].totalPct : classement.reseauActuel.pct} %`);
+      journal(`[Relief] ranking ${candidats.length} sites in ${classement.dureeSecondes} s: current network ${classement.reseauActuel.pct}%, plan of ${choisis.length} sites -> ${choisis.length ? classement.plan[choisis.length - 1].totalPct : classement.reseauActuel.pct}%`);
     } catch (e) {
       etat.classement = 'erreur';
       etat.erreur = e.message;

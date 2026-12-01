@@ -33,7 +33,7 @@ function creerResponsables({ config, comptes, journal = () => {} }) {
     const cid = compteId ? Number(compteId) : null;
     if (cid && !comptes.lister().some((x) => x.id === cid)) throw new Error('Compte inconnu');
     if (!p && !cid) {
-      if (table[k]) { delete table[k]; sauver(); journal(`[Responsables] ${k} : responsable retiré par ${auteur}`); }
+      if (table[k]) { delete table[k]; sauver(); journal(`[Managers] ${k}: manager removed by ${auteur}`); }
       return null;
     }
     table[k] = { personne: p || null, compteId: cid, contact: c || null, heure: Date.now(), par: auteur };
@@ -48,7 +48,7 @@ function creerResponsables({ config, comptes, journal = () => {} }) {
         droitDonne = true;
       }
     }
-    journal(`[Responsables] ${k} : ${p || nomCompte(cid)} par ${auteur}${droitDonne ? ' (droit de réglage donné)' : ''}`);
+    journal(`[Managers] ${k}: ${p || nomCompte(cid)} by ${auteur}${droitDonne ? ' (settings right granted)' : ''}`);
     return { ...liste({ avecContact: true })[k], droitDonne };
   }
   // Nœud renuméroté : le responsable suit le nouveau numéro

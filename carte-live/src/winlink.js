@@ -66,7 +66,7 @@ function creerWinlink({ url = process.env.PAT_URL || '', journal = () => {} } = 
     f.set('body', String(corps || '').replace(/\r?\n/g, '\r\n').slice(0, 20000) + (signature ? `\r\n\r\n-- \r\n${signature}` : ''));
     f.set('date', new Date().toISOString());
     await pat('/api/mailbox/out', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: f.toString() });
-    journal(`[Winlink] message déposé pour ${dest.join(', ')} par ${signature || '?'}`);
+    journal(`[Winlink] message submitted for ${dest.join(', ')} by ${signature || '?'}`);
     return { ok: true };
   }
   // Session : « telnet » (Internet, serveurs Winlink), ou par radio « varahf:///F1ABC-10?freq=3590 », « ardop:///… »,
@@ -74,7 +74,7 @@ function creerWinlink({ url = process.env.PAT_URL || '', journal = () => {} } = 
   async function session(cible, auteur) {
     const c = String(cible || '').trim();
     if (!/^(telnet|((varahf|varafm|ardop|ax25|ax25\+linux|ax25\+agwpe|ax25\+serial-tnc|pactor):\/\/\/[A-Za-z0-9/-]{3,15}(\?[A-Za-z0-9=&.,_-]{0,80})?)|telnet:\/\/[^\s]{1,120})$/.test(c)) throw new Error('Cible de session invalide (telnet, varahf:///F1ABC-10?freq=3590…)');
-    journal(`[Winlink] session ${c.split('?')[0]} lancée par ${auteur}`);
+    journal(`[Winlink] session ${c.split('?')[0]} started by ${auteur}`);
     const r = await pat('/api/connect?url=' + encodeURIComponent(c), { method: 'POST', delai: 10 * 60000 });
     return { ok: true, recus: r && r.NumReceived != null ? r.NumReceived : null };
   }
@@ -103,7 +103,7 @@ function creerWinlink({ url = process.env.PAT_URL || '', journal = () => {} } = 
   // à partir de quelques mots-clés attendus.
   const abonnes = [];
   function surEvenement(cb) { abonnes.push(cb); }
-  function emettre(evt) { for (const cb of abonnes) { try { cb(evt); } catch (e) { journal('[Winlink] abonné en erreur :', e.message); } } }
+  function emettre(evt) { for (const cb of abonnes) { try { cb(evt); } catch (e) { journal('[Winlink] subscriber error:', e.message); } } }
   let wsPat = null, delaiRepli = 2000, minuterieRepli = null, minuterieDebounce = null, arretDemande = false, dejaSignaleHorsLigne = false;
   const REPLI_MAX = 60000;
   const urlWsPat = () => base.replace(/^http/i, 'ws') + '/ws';
@@ -118,7 +118,7 @@ function creerWinlink({ url = process.env.PAT_URL || '', journal = () => {} } = 
     // Un sursaut de messages rapprochés (plusieurs évènements pour une même session) ne redemande l'état qu'une fois
     minuterieDebounce = setTimeout(async () => {
       let e;
-      try { e = await etat(); } catch (err) { journal('[Winlink] état indisponible après un évènement de Pat :', err.message); return; }
+      try { e = await etat(); } catch (err) { journal('[Winlink] state unavailable after a Pat event:', err.message); return; }
       const messageProbable = /mail|message|unread|inbox/i.test(String(brut || ''));
       emettre({ genre: 'winlink', type: messageProbable ? 'message' : 'etat', etat: e });
     }, 400);
@@ -128,13 +128,13 @@ function creerWinlink({ url = process.env.PAT_URL || '', journal = () => {} } = 
     let w;
     try { w = new WebSocket(urlWsPat(), { handshakeTimeout: 10000 }); } catch { programmerReconnexion(); return; }
     wsPat = w;
-    w.on('open', () => { delaiRepli = 2000; if (dejaSignaleHorsLigne) { journal('[Winlink] flux temps réel de Pat rétabli'); dejaSignaleHorsLigne = false; } });
+    w.on('open', () => { delaiRepli = 2000; if (dejaSignaleHorsLigne) { journal('[Winlink] Pat real-time stream restored'); dejaSignaleHorsLigne = false; } });
     w.on('message', (d) => signalerChangement(d));
     w.on('error', () => { /* le « close » qui suit journalise et programme la reconnexion */ });
     w.on('close', () => {
       wsPat = null;
       if (arretDemande) return; // arrêt propre de la carte : pas un incident, rien à journaliser ni à reconnecter
-      if (!dejaSignaleHorsLigne) { journal('[Winlink] flux temps réel de Pat injoignable (nouvel essai en arrière-plan) : le service « pat » est-il lancé ?'); dejaSignaleHorsLigne = true; }
+      if (!dejaSignaleHorsLigne) { journal('[Winlink] Pat real-time stream unreachable (retrying in the background): is the "pat" service running?'); dejaSignaleHorsLigne = true; }
       programmerReconnexion();
     });
   }

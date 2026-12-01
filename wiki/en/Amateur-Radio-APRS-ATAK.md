@@ -54,7 +54,7 @@ Relays that are ticked but hidden by the search are never changed: the confirmat
 ### Suggested dates
 On the installation page, the three date fields (commissioning, permission date, last on-site visit) **suggest today's date** as soon as you enter an empty field — it is almost always right for a visit. The suggestion is flagged under the field: keep it, change it, or clear the field (it does not come back). Nothing is saved until **Save the page** is used; a suggested date kept as is is named in the confirmation message. A date already filled in is never overwritten.
 
-This information is entered on the node's sheet, **Installation** section › *Site*. See also [[Coverage and sites|Couverture-et-sites]]: a high point is not an authorised site.
+This information is entered on the node's sheet, **Installation** section › *Site*. See also [[Coverage and sites|Coverage-and-Sites]]: a high point is not an authorised site.
 
 ## Nodes of a department (search by position)
 *Tools › 🗂️ Relay register* only shows relays. To get **the list of every node in a department**, type the department number or name in the map's search bar (“43”, “dep 43”, “Haute-Loire”): the first suggestion is **Nodes of department 43**, with the number of nodes. The same screen opens from *Search for a feature* › “Nodes of a department (by position)”.

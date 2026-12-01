@@ -471,7 +471,7 @@ function creerSecteurs({
     secteurs.push(s);
     noter(s, null, 'creation', { auteur });
     sauver(true);
-    journal(`[Secteurs] secteur « ${s.nom} » créé par ${auteur}`);
+    journal(`[Sectors] sector "${s.nom}" created by ${auteur}`);
     diffuser({ genre: 'secteurs' });
     return vue(s);
   }
@@ -499,7 +499,7 @@ function creerSecteurs({
     for (const k of Object.keys(etats)) if (k.startsWith(s.id + '|')) delete etats[k];
     noter(s, null, 'suppression', { auteur });
     sauver(true);
-    journal(`[Secteurs] secteur « ${s.nom} » supprimé par ${auteur}`);
+    journal(`[Sectors] sector "${s.nom}" deleted by ${auteur}`);
     diffuser({ genre: 'secteurs' });
     return { ok: true };
   }

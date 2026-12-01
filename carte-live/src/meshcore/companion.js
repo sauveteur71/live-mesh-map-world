@@ -81,7 +81,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
   function journalEchec(msg) {
     if (msg === dernierEchec) {
       repetitionsEchec++;
-      if (repetitionsEchec % 20 === 0) journal(`${msg} (toujours, après ${repetitionsEchec} essais)`);
+      if (repetitionsEchec % 20 === 0) journal(`${msg} (still, after ${repetitionsEchec} attempts)`);
     } else { dernierEchec = msg; repetitionsEchec = 0; journal(msg); }
   }
 
@@ -191,7 +191,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       } catch (e) {
         // Companion encore en train de démarrer (l'ouverture du port USB le redémarre souvent) : on redemande
         if (gen === generation && flux && essai < 6 && /pas de réponse/.test(e.message)) {
-          journal(`le companion ne répond pas encore (essai ${essai}), nouvel essai dans ${2 * essai} s`);
+          journal(`the companion is not responding yet (attempt ${essai}), retrying in ${2 * essai} s`);
           etat.erreur = 'le companion ne répond pas encore, nouvel essai…'; notifier();
           await new Promise((r) => setTimeout(r, 2000 * essai));
           if (gen === generation && flux) return initialiser(gen, essai + 1);
@@ -283,7 +283,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
     const lat = t.readInt32LE(36) / 1e6, lon = t.readInt32LE(40) / 1e6;
     const freq = t.readUInt32LE(48) / 1000, bw = t.readUInt32LE(52) / 1000, sf = t[56], cr = t[57];
     etat = { ...etat, cle, nom: texte(t.subarray(58)), txPuissance: t[2], txMax: t[3], lat: Math.abs(lat) > 0.0001 ? lat : null, lon: Math.abs(lon) > 0.0001 ? lon : null, radio: { freq, bw, sf, cr } };
-    journal(`companion « ${etat.nom} » ${cle.slice(0, 8)}… · ${freq} MHz BW ${bw} kHz SF${sf} CR${cr}`);
+    journal(`companion "${etat.nom}" ${cle.slice(0, 8)}… · ${freq} MHz BW ${bw} kHz SF${sf} CR${cr}`);
     if (!memo.connus.some((x) => x.cle === cle)) { memo.connus.push({ cle, nom: etat.nom }); sauver(); }
     notifier();
   }
@@ -306,7 +306,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       if (gen !== generation) return;
       etat = { ...etat, connecte: true, depuis: Date.now(), erreur: null };
       dernierEchec = null; repetitionsEchec = 0; // une connexion réussie : un prochain échec redevient intéressant à dire
-      journal(`companion relié (${description}), lecture des informations`);
+      journal(`companion connected (${description}), reading information`);
       clearInterval(minuterieVie);
       // Interrogation régulière de la batterie : garde la liaison vivante et donne la tension
       minuterieVie = setInterval(() => { commande([CMD.GET_BATT], [RESP.BATT], 5000).then((b) => { etat.batterieMv = b.readUInt16LE(1); }).catch(() => {}); }, 60000);
@@ -314,7 +314,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       notifier();
     };
     f.on('data', recevoir);
-    f.on('timeout', () => { journal('aucune donnée du companion depuis 10 min, reconnexion'); f.destroy(); });
+    f.on('timeout', () => { journal('no data from the companion for 10 min, reconnecting'); f.destroy(); });
     f.on('error', (e) => { etat.erreur = e.code || e.message; });
     f.on('close', () => {
       clearInterval(minuterieVie);
@@ -325,11 +325,11 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       etat = { ...etat, connecte: false, depuis: null, pret: false };
       if (navigateur && navigateur.flux === f) {
         navigateur = null;
-        journal('companion du navigateur débranché');
+        journal('browser companion unplugged');
         if (!arret && memo.cible) planifier(2000);
       } else if (!arret) {
         const attente = etaitConnecte ? 10000 : 30000;
-        journal(`liaison avec le companion fermée${etat.erreur ? ' (' + etat.erreur + ')' : ''}, nouvel essai dans ${attente / 1000} s`);
+        journal(`link to the companion closed${etat.erreur ? ' (' + etat.erreur + ')' : ''}, retrying in ${attente / 1000} s`);
         planifier(attente);
       }
       notifier();
@@ -353,11 +353,11 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       // Companion branché en USB sur la machine de la carte
       let f;
       try { f = require('../serie').ouvrirSerie(c.chemin); } catch (e) { etat = { ...etat, connecte: false, erreur: e.message }; journalEchec(e.message); planifier(30000); notifier(); return; }
-      journal(`companion sur le port série du serveur ${c.chemin}`);
+      journal(`companion on the server's serial port ${c.chemin}`);
       attacher(f, `USB du serveur ${c.chemin}`, 2500);
       return;
     }
-    journal(`connexion au companion ${c.hote}:${c.port}…`);
+    journal(`connecting to the companion ${c.hote}:${c.port}…`);
     attacher(net.connect({ host: c.hote, port: c.port }), `Wi-Fi ${c.hote}:${c.port}`, 'connect');
   }
 
@@ -483,7 +483,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
     b.writeInt32LE(Math.round((n.lon || 0) * 1e6), 140);
     await commande(b, [RESP.OK], 5000);
     contacts.set(n.cle, { cle: n.cle, nom: n.nom, role: n.role });
-    journal(`« ${n.nom || n.cle.slice(0, 8)} » ajouté aux contacts du companion`);
+    journal(`"${n.nom || n.cle.slice(0, 8)}" added to the companion's contacts`);
   }
 
   return {
@@ -534,7 +534,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       exigerPret();
       await commande(Buffer.concat([Buffer.from([CMD.RESET_PATH]), cleOctets(cle)]), [RESP.OK], 5000);
       const c = contacts.get(cle); if (c) { c.longueurChemin = 0xff; c.chemin = null; }
-      journal(`chemin vers ${cle.slice(0, 8)} réinitialisé (prochain envoi en inondation)`);
+      journal(`path to ${cle.slice(0, 8)} reset (next send will flood)`);
     },
     // sauts : identifiants hexadécimaux des relais, du premier au dernier (tous de la même taille : 1, 2 ou 3 octets)
     async forcerChemin(cle, sauts) {
@@ -555,7 +555,7 @@ function creerCompanion(config, { agents, surObservation, surContacts, surEtat, 
       b.writeInt32LE(c.latBrut || 0, 136); b.writeInt32LE(c.lonBrut || 0, 140);
       await commande(b, [RESP.OK], 5000);
       contacts.set(cle, { ...c, longueurChemin: b[35], chemin: l, tailleSaut: taille });
-      journal(`chemin vers ${c.nom || cle.slice(0, 8)} forcé : ${l.length ? l.join(' → ') : 'direct (0 saut)'}`);
+      journal(`path to ${c.nom || cle.slice(0, 8)} forced: ${l.length ? l.join(' -> ') : 'direct (0 hops)'}`);
       return { chemin: l, tailleSaut: taille };
     },
     async supprimerContact(cle) {

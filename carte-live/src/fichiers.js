@@ -32,7 +32,7 @@ function lireJson(fichier) {
     const r = JSON.parse(fs.readFileSync(bak, 'utf8')); // copie illisible aussi : l'erreur remonte à l'appelant
     if (!signales.has(fichier)) {
       signales.add(fichier);
-      console.error(new Date().toISOString(), `[Fichiers] ${path.basename(fichier)} ${e.code === 'ENOENT' ? 'absent' : 'illisible (' + e.message + ')'} : copie précédente reprise`);
+      console.error(new Date().toISOString(), `[Files] ${path.basename(fichier)} ${e.code === 'ENOENT' ? 'missing' : 'unreadable (' + e.message + ')'}: falling back to previous copy`);
     }
     return r;
   }

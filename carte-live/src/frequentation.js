@@ -57,9 +57,9 @@ function creerFrequentation({ db, config, journal = () => {}, clientsEnLigne = (
           fs.writeFileSync(fichierGeo + '.tmp', brut);
           fs.renameSync(fichierGeo + '.tmp', fichierGeo);
           chargerGeo();
-          journal(`Fréquentation : base des pays DB-IP ${m} chargée`);
+          journal(`Traffic: DB-IP country database ${m} loaded`);
           return true;
-        } catch (e) { journal('Fréquentation : base des pays indisponible :', e.message); }
+        } catch (e) { journal('Traffic: country database unavailable:', e.message); }
       }
       etatGeo = lecteur ? etatGeo : 'indisponible';
       return false;
@@ -118,7 +118,7 @@ function creerFrequentation({ db, config, journal = () => {}, clientsEnLigne = (
         for (const [k, n] of visiteursEnAttente) { const [j, p] = k.split('|'); q.visiteurs.run(j, p, n); }
       })();
       enAttente.clear(); visiteursEnAttente.clear();
-    } catch (e) { journal('Fréquentation : écriture impossible :', e.message); }
+    } catch (e) { journal('Traffic: write failed:', e.message); }
   }
   setInterval(ecrire, 60000).unref();
   setInterval(() => { const l = new Date(Date.now() - CONSERVATION_JOURS * 86400000).toISOString().slice(0, 10); q.purger.run(l); q.purgerV.run(l); }, 24 * 3600000).unref();

@@ -50,7 +50,7 @@ function creerUrgence({ config, journal = () => {}, diffuser = () => {}, mainten
     vus.clear();
     noter({ type: 'debut', niveau: 'critique', texte: `Mode urgence activé par ${auteur}${m ? ' : ' + m : ''}`, auteur });
     sauver(true);
-    journal(`[Urgence] mode urgence activé par ${auteur}${m ? ' (' + m + ')' : ''}`);
+    journal(`[Emergency mode] enabled by ${auteur}${m ? ' (' + m + ')' : ''}`);
     diffuser({ genre: 'urgence', ...etat() });
     return etat();
   }
@@ -63,7 +63,7 @@ function creerUrgence({ config, journal = () => {}, diffuser = () => {}, mainten
     const fini = resume(crise);
     crise = null; vus.clear();
     sauver(true);
-    journal(`[Urgence] mode urgence terminé par ${auteur} (${fini.nb} événement(s) au journal)`);
+    journal(`[Emergency mode] ended by ${auteur} (${fini.nb} event(s) logged)`);
     diffuser({ genre: 'urgence', actif: false, derniere: fini });
     return { actif: false, derniere: fini };
   }

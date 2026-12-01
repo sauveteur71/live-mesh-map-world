@@ -426,7 +426,7 @@ function creerPasserelle({ config, journal, audit, nomMt, envoyerMt, envoyerMc, 
     if (Object.keys(donnees.profils).length >= 12 && !donnees.profils[nom]) throw new Error('12 profils au plus');
     donnees.profils[nom] = JSON.parse(JSON.stringify({ regles: donnees.regles, listeNoire: donnees.listeNoire, reglages: donnees.reglages, heure: Date.now(), par: qui }));
     sauver();
-    journal(`[Passerelle] profil « ${nom} » enregistré par ${qui}`);
+    journal(`[Gateway] profile "${nom}" saved by ${qui}`);
     return profils();
   }
   function chargerProfil(nom, qui) {
@@ -435,7 +435,7 @@ function creerPasserelle({ config, journal, audit, nomMt, envoyerMt, envoyerMc, 
     donnees.regles = JSON.parse(JSON.stringify(p.regles || [])); donnees.listeNoire = JSON.parse(JSON.stringify(p.listeNoire || [])); donnees.reglages = { ...DEFAUT, ...(p.reglages || {}) };
     files.clear();
     sauver();
-    journal(`[Passerelle] profil « ${nom} » chargé par ${qui}`);
+    journal(`[Gateway] profile "${nom}" loaded by ${qui}`);
     noter('drop', `profil « ${nom} » chargé par ${qui}`, null);
     return vue();
   }
@@ -444,11 +444,11 @@ function creerPasserelle({ config, journal, audit, nomMt, envoyerMt, envoyerMc, 
     donnees.activee = !!oui;
     if (!oui) { files.clear(); }
     sauver();
-    journal(`[Passerelle] ${oui ? 'activée' : 'désactivée'} par ${qui}`);
+    journal(`[Gateway] ${oui ? 'enabled' : 'disabled'} by ${qui}`);
     noter('drop', `passerelle ${oui ? 'activée' : 'désactivée'} par ${qui}`, oui ? null : MOTIFS.pause);
     return vue();
   }
-  if (donnees.activee) journal(`[Passerelle] activée : ${donnees.regles.length} règle(s)${donnees.reglages.pause ? ', en pause' : ''}`);
+  if (donnees.activee) journal(`[Gateway] enabled: ${donnees.regles.length} rule(s)${donnees.reglages.pause ? ', paused' : ''}`);
   return { recevoirPosition, recevoirSignalement, essayer, profils, enregistrerProfil, chargerProfil, supprimerProfil, activer, active: () => donnees.activee, recevoir, vue, alertes, ajouterRegle, modifierRegle, supprimerRegle, regler, bloquer, modifierBlocage, debloquer, MOTIFS, SENS, nomMt };
 }
 

@@ -58,7 +58,7 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
       if (attendu.length !== recu.length || !crypto.timingSafeEqual(attendu, recu)) {
         ech.push(t); echecsAgents.set(ip, ech);
         if (echecsAgents.size > 5000) echecsAgents.clear();
-        journal(`agent refusé depuis ${ip} (code incorrect${ech.length >= 3 ? ', adresse bloquée 15 min' : ''})`);
+        journal(`agent rejected from ${ip} (wrong code${ech.length >= 3 ? ', address blocked for 15 min' : ''})`);
         setTimeout(() => s.end('ERREUR code incorrect : recopiez le code affiché dans la carte (Réseau › Modules)\n'), 1500);
         return;
       }
@@ -71,9 +71,9 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
         s.setNoDelay(true);
         s.write('OK direct\n');
         const source = String(b.source || 'USB').slice(0, 60);
-        journal(`agent « ${nom} » relié depuis ${ip} : ${b.protocole === 'meshcore' ? 'companion MeshCore' : 'module Meshtastic'} ${source}, branché tout de suite`);
+        journal(`agent "${nom}" connected from ${ip}: ${b.protocole === 'meshcore' ? 'MeshCore companion' : 'Meshtastic module'} ${source}, plugged in right away`);
         try { surDirect({ flux: s, nom, source, ip, protocole: b.protocole, role: b.role === 'ecoute' ? 'ecoute' : 'principal', version: String(b.version || '') }); }
-        catch (e) { journal(`agent « ${nom} » : ${e.message}`); s.destroy(); return; }
+        catch (e) { journal(`agent "${nom}": ${e.message}`); s.destroy(); return; }
         s.resume();
         return;
       }
@@ -93,10 +93,10 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
       s.on('close', () => {
         clearInterval(a.ping);
         if (agents.get(hote) === a) agents.delete(hote);
-        journal(`agent « ${nom} » déconnecté`);
+        journal(`agent "${nom}" disconnected`);
       });
       s.write('OK\n');
-      journal(`agent « ${nom} » relié depuis ${ip} (${a.source})`);
+      journal(`agent "${nom}" connected from ${ip} (${a.source})`);
       if (a.relais) {
         // Relais du réseau local : ce sont les modules joints par leur adresse IP qui redeviennent disponibles
         if (surArrivee) for (const p of pseudos.values()) if (p.relaisDe === hote) surArrivee(p.hote, p.nom, p.protocole);
@@ -104,7 +104,7 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
     };
     s.on('data', surDonnees);
   });
-  serveur.on('error', (e) => journal(`écoute du port ${port} impossible : ${e.message}`));
+  serveur.on('error', (e) => journal(`cannot listen on port ${port}: ${e.message}`));
   serveur.listen(port, () => journal(`en attente des agents sur le port ${port}`));
 
   return {
@@ -114,7 +114,7 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
       code = nouveauCode();
       try { ecrireSur(fCode, code, { mode: 0o600 }); } catch { /* lecture seule */ }
       for (const a of agents.values()) if (!a.occupe) a.socket.destroy();
-      journal('nouveau code des agents (les agents en attente doivent être reconfigurés)');
+      journal('new agents code (pending agents must be reconfigured)');
       return code;
     },
     estAgent: (hote) => typeof hote === 'string' && hote.startsWith('agent-'),
@@ -128,7 +128,7 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
         clearInterval(r.ping);
         r.socket.write(`RELAIS ${p.adresse}\n`);
         r.socket.once('close', () => { p.occupe = false; });
-        journal(`module ${p.adresse} joint par le relais « ${r.nom} »`);
+        journal(`module ${p.adresse} reached via the relay "${r.nom}"`);
         return r.socket;
       }
       const a = agents.get(hote);
@@ -158,8 +158,8 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
       const a = { hote, nom, source, version, ip, depuis: Date.now(), socket: flux, occupe: false, virtuel: true, proprietaire };
       agents.set(hote, a);
       const par = version === 'navigateur' ? 'le navigateur' : `l’agent ${version}`;
-      flux.on('close', () => { if (agents.get(hote) === a) agents.delete(hote); journal(`module « ${nom} » (${par}) déconnecté`); });
-      journal(`module « ${nom} » relié par ${par} depuis ${ip} (${source})`);
+      flux.on('close', () => { if (agents.get(hote) === a) agents.delete(hote); journal(`module "${nom}" (${par}) disconnected`); });
+      journal(`module "${nom}" connected via ${par} from ${ip} (${source})`);
       return hote;
     },
     // Agents et modules joints par IP (en ligne si leur relais est là) ; les relais eux-mêmes n'y figurent pas
@@ -199,7 +199,7 @@ function creerAgents(config, { surArrivee, surDirect } = {}) {
       const hote = slug(nom);
       pseudos.set(hote, { hote, nom, adresse: `${ip}:${port}`, relaisDe: hoteRelais, protocole, occupe: false });
       sauverPseudos();
-      journal(`module ${ip}:${port} (${protocole}) inscrit, joignable par « ${r ? r.nom : hoteRelais} »`);
+      journal(`module ${ip}:${port} (${protocole}) registered, reachable via "${r ? r.nom : hoteRelais}"`);
       return hote;
     },
   };

@@ -15,7 +15,7 @@ You need a machine that is always on, with **Docker**: Synology NAS (Container M
 - **Synology NAS**: Intel/AMD or ARM64 model ("+" series recommended), DSM 7.2 with Container Manager, 2 GB of memory.
 - The map is capped at 512 MB of memory; the update service, the Meshtastic client and the flasher take 64 MB each; the optional PostgreSQL archive 256 MB.
 - Terrain and coverage calculations are the heaviest: they still run on a Pi 4, just more slowly.
-- **LoRa node over USB on the server**: see [[Connect a node|Connecter un module]]. Bluetooth goes through the browser (Chrome or Edge, map over HTTPS), not the server's Bluetooth.
+- **LoRa node over USB on the server**: see [[Connect a node|Connect-a-Node]]. Bluetooth goes through the browser (Chrome or Edge, map over HTTPS), not the server's Bluetooth.
 
 > The interface is in English by default, French available (*Settings › Display › 🌐 Language*). Coverage computations work worldwide (Copernicus terrain), with IGN terrain in France. In the wizard, choose the area with **🌍 Outside France: choose the position…**, and set `RADIO_FREQ_MHZ` in the `.env` for your region.
 
@@ -90,7 +90,7 @@ Open `http://SERVER_IP:8095`. The wizard creates the **admin account** and sets 
 
 The wizard takes the values from the `.env` (broker, channels): only touch them to change them. After setup, the map restarts (about ten seconds), then you are logged in.
 
-**Logging in**: with the chosen username (case-insensitive) or the callsign. After 3 wrong attempts in 15 min, the address is blocked for 15 min (see [[Accounts and security|Comptes et sécurité]]).
+**Logging in**: with the chosen username (case-insensitive) or the callsign. After 3 wrong attempts in 15 min, the address is blocked for 15 min (see [[Accounts and security|Accounts-and-Security]]).
 
 ## 4. Updating
 
@@ -145,11 +145,11 @@ To link a node directly to the server (no browser or agent), pass its port to th
 
 These two lines go in the `carte-live` service, at the same indentation as `mem_limit`. Placed under `volumes:`, Docker answers “invalid mount path: 'dialout'”.
 
-Then *Tools › Connect a node › Server USB*. See [[Connect a node|Connecter un module]].
+Then *Tools › Connect a node › Server USB*. See [[Connect a node|Connect-a-Node]].
 
 ## Terrain for the whole of France (optional)
 
-The terrain of the map's department downloads by itself. For coverage computations in all departments: *Tools › 🗺️ Whole of France › ⬇ Download and install the whole of France* (also in *Manage › Settings › Public map and terrain*) (≈ 110 MB package fetched automatically from GitHub). See [[Coverage and sites|Couverture et sites]].
+The terrain of the map's department downloads by itself. For coverage computations in all departments: *Tools › 🗺️ Whole of France › ⬇ Download and install the whole of France* (also in *Manage › Settings › Public map and terrain*) (≈ 110 MB package fetched automatically from GitHub). See [[Coverage and sites|Coverage-and-Sites]].
 
 ## Terrain of the area, outside France (world map)
 With a world zone (a 1° square such as `MN40W075`), the terrain (Copernicus, 30 m) of the map's square downloads by itself. To prepare the 8 neighbouring squares too and let visitors compute coverage anywhere in the world: *Tools › 🗺️ Area terrain › ⬇ Download the area and neighbouring squares* (also in *Manage › Settings*). It takes a few minutes per square and continues if you close the page; when it is done the public map switches to “anywhere in the world”. Without it, the first calculation on a square downloads that square's terrain on demand.

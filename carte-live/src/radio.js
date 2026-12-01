@@ -26,7 +26,7 @@ const NOM_PRESET = {
   LITE_FAST: 'LiteFast', LITE_SLOW: 'LiteSlow', NARROW_FAST: 'NarrowFast', NARROW_SLOW: 'NarrowSlow', TINY_FAST: 'TinyFast', TINY_SLOW: 'TinySlow',
 };
 
-const journalPrincipal = (...a) => console.log(new Date().toISOString(), '[Module radio]', ...a);
+const journalPrincipal = (...a) => console.log(new Date().toISOString(), '[Radio module]', ...a);
 const ENTETE = Buffer.from([0x94, 0xc3]);
 
 // options.ecoute : module « en écoute » en plus du module principal ({ hote, port, nom }) — il sert de passerelle
@@ -34,7 +34,7 @@ const ENTETE = Buffer.from([0x94, 0xc3]);
 function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = null, options = {}) {
   const cfg = config.radio;
   const ecoute = options.ecoute || null;
-  const journal = ecoute ? (...a) => console.log(new Date().toISOString(), `[Écoute ${ecoute.nom || ecoute.hote}]`, ...a) : journalPrincipal;
+  const journal = ecoute ? (...a) => console.log(new Date().toISOString(), `[Listening ${ecoute.nom || ecoute.hote}]`, ...a) : journalPrincipal;
   // Le même échec de connexion (port série débranché, hôte Wi-Fi injoignable…) revient sans fin tant que personne
   // ne débranche le module de la carte : le dire à chaque tentative (toutes les 30 s ou 60 s) noie le journal pour
   // rien. On le dit en entier la première fois, puis un simple rappel de loin en loin tant que rien ne change.
@@ -42,7 +42,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
   function journalEchec(msg) {
     if (msg === dernierEchec) {
       repetitionsEchec++;
-      if (repetitionsEchec % 20 === 0) journal(`${msg} (toujours, après ${repetitionsEchec} essais)`);
+      if (repetitionsEchec % 20 === 0) journal(`${msg} (still, after ${repetitionsEchec} attempts)`);
     } else { dernierEchec = msg; repetitionsEchec = 0; journal(msg); }
   }
   const intervalles = [];
@@ -116,7 +116,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
         if (apresSynchro) setImmediate(apresSynchro); // jamais pendant la création (le serveur n'est pas encore prêt)
         return;
       }
-      journal(`connexion par l'agent « ${cible.hote} »…`);
+      journal(`connecting via the agent "${cible.hote}"…`);
       socket = s;
     } else if (cible.hote.startsWith('/dev/')) {
       // Module branché en USB sur la machine de la carte
@@ -126,9 +126,9 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
         if (apresSynchro) setImmediate(apresSynchro);
         return;
       }
-      journal(`connexion au port série du serveur ${cible.hote}…`);
+      journal(`connecting to the server's serial port ${cible.hote}…`);
     } else {
-      journal(`connexion à ${cible.hote}:${cible.port}…`);
+      journal(`connecting to ${cible.hote}:${cible.port}…`);
       socket = net.connect({ host: cible.hote, port: cible.port });
     }
     const ceSocket = socket;
@@ -138,7 +138,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
     const surConnexion = () => {
       etat = { ...etat, connecte: true, depuis: Date.now(), erreur: null, evince: false, reprise: null };
       dernierEchec = null; repetitionsEchec = 0; // une connexion réussie : un prochain échec redevient intéressant à dire
-      journal('connecté, demande de la configuration');
+      journal('connected, requesting configuration');
       // Réveil du module (octets de synchronisation) puis demande de configuration
       ceSocket.write(Buffer.alloc(32, 0xc3));
       setTimeout(() => envoyer({ wantConfigId: configId }), 100);
@@ -148,14 +148,14 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
     if (parAgent) setImmediate(surConnexion); else ceSocket.on('connect', surConnexion);
     ceSocket.on('data', recevoir);
     if (parAgent) ceSocket.resume();
-    ceSocket.on('timeout', () => { journal('aucune donnée depuis 10 min, reconnexion'); ceSocket.destroy(); });
+    ceSocket.on('timeout', () => { journal('no data for 10 min, reconnecting'); ceSocket.destroy(); });
     ceSocket.on('error', (e) => { etat.erreur = e.code || e.message; });
     ceSocket.on('close', () => {
       clearInterval(minuterieVie);
       if (socket !== ceSocket) return; // ancienne connexion remplacée
       if (arretVoulu) {
         etat = { ...etat, connecte: false, evince: false, reprise: repriseAuto };
-        journal('déconnecté à la demande' + (repriseAuto ? `, reprise à ${new Date(repriseAuto).toLocaleTimeString('fr-FR')}` : ''));
+        journal('disconnected on request' + (repriseAuto ? `, resuming at ${new Date(repriseAuto).toLocaleTimeString('fr-FR')}` : ''));
         if (apresSynchro) apresSynchro();
         return;
       }
@@ -167,10 +167,10 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
         // a pris la place sur le module (un seul client TCP à la fois). On lui laisse la main.
         evictions++;
         attente = Math.min(cfg.pauseMinutes * evictions, 60) * 60000;
-        journal(`évincé par un autre client du module, nouvelle tentative dans ${Math.round(attente / 60000)} min`);
+        journal(`evicted by another client of the module, retrying in ${Math.round(attente / 60000)} min`);
         etat = { ...etat, connecte: false, evince: true, reprise: Date.now() + attente };
       } else {
-        if (etaitConnecte) journal('déconnecté' + (etat.erreur ? ' (' + etat.erreur + ')' : ''));
+        if (etaitConnecte) journal('disconnected' + (etat.erreur ? ' (' + etat.erreur + ')' : ''));
         if (duree > 600000) { tentative = 0; evictions = 0; }
         attente = parAgent ? 8000 : Math.min(5000 * 2 ** tentative++, 120000);
         if (parAgent && etaitConnecte) etat.erreur = 'agent déconnecté';
@@ -196,7 +196,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
       try {
         traiter(FromRadio.decode(charge));
       } catch (e) {
-        journal('trame illisible :', e.message);
+        journal('unreadable frame:', e.message);
       }
     }
   }
@@ -283,7 +283,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
       stockage.assurerNoeud(etat.noeudLocal, Date.now());
       q.passerelle.run(Date.now(), etat.noeudLocal);
       q.etatPasserelle.run('online', Date.now(), etat.noeudLocal);
-      journal(`module local ${idNoeud(etat.noeudLocal)}`);
+      journal(`local module ${idNoeud(etat.noeudLocal)}`);
     } else if (fr.metadata) {
       etat.firmware = fr.metadata.firmwareVersion || null;
       if (etat.noeudLocal != null && etat.firmware) q.infos.run({ num: etat.noeudLocal, nomLong: null, nomCourt: null, materiel: null, role: null, firmware: etat.firmware, preset: null });
@@ -315,18 +315,18 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
       attentesConfig.clear();
       // Copie de référence des canaux et du réglage LoRa du module (fichier réservé à l'administrateur du NAS)
       if (!ecoute) try { ecrireSur(path.join(path.dirname(config.fichierBase), 'config-module.json'), JSON.stringify({ heure: Date.now(), noeud: etat.noeudLocal, ...configBrute }, null, 1), { mode: 0o600 }); } catch { /* ignore */ }
-      try { require('./reglages-noeuds').enregistrer(etat.noeudLocal, { canaux: configBrute.canaux.filter(Boolean), lora: configBrute.lora, source: 'module' }); } catch (e) { console.error('[Radio] réglages :', e.message); }
+      try { require('./reglages-noeuds').enregistrer(etat.noeudLocal, { canaux: configBrute.canaux.filter(Boolean), lora: configBrute.lora, source: 'module' }); } catch (e) { console.error('[Radio] settings:', e.message); }
       const local = etat.noeudLocal != null ? q.noeud.get(etat.noeudLocal) : null;
       etat.nomLocal = local ? local.nom_long || local.nom_court : null;
       etat.noeuds = q.noeuds.all().length;
       const m = memo.actif && memo.modules.find((x) => x.hote === memo.actif.hote && x.port === memo.actif.port);
       if (m && etat.nomLocal && (m.nom !== etat.nomLocal || m.num !== etat.noeudLocal)) { m.nom = etat.nomLocal; m.num = etat.noeudLocal; sauver(); }
-      journal(`configuration reçue : module « ${etat.nomLocal || '?'} », canaux ${etat.canaux.join(', ')}`);
+      journal(`configuration received: module "${etat.nomLocal || '?'}", channels ${etat.canaux.join(', ')}`);
       if (apresSynchro) apresSynchro();
     } else if (fr.packet) {
       etat.paquets++;
       const p = fr.packet;
-      for (const f of ecouteurs) { try { f(p); } catch (e) { journal('écouteur :', e.message); } }
+      for (const f of ecouteurs) { try { f(p); } catch (e) { journal('listener:', e.message); } }
       if (etat.noeudLocal == null) return;
       // Le paquet est remis au décodeur commun sous forme d'enveloppe MQTT : le module joue le rôle de passerelle
       const canal = nomCanal(p.channel || 0);
@@ -340,7 +340,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
         integrerEvenement(evt);
       }
     } else if (fr.rebooted) {
-      journal('le module a redémarré, nouvelle demande de configuration');
+      journal('the module has restarted, requesting configuration again');
       enConfiguration = true;
       envoyer({ wantConfigId: (configId = (configId + 1) >>> 0) });
     }
@@ -359,12 +359,12 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
         retour: JSON.stringify(t.retour), snrRetour: JSON.stringify(t.snrRetour),
       });
       enAttente.delete(id);
-      journal(`traceroute vers ${idNoeud(attente.cible)} : réponse en ${Math.round((Date.now() - attente.heure) / 1000)} s, ${t.aller.length} relais à l'aller`);
+      journal(`traceroute to ${idNoeud(attente.cible)}: reply in ${Math.round((Date.now() - attente.heure) / 1000)} s, ${t.aller.length} relay(s) outbound`);
       if (apresSynchro) apresSynchro();
     } else if (evt.portnum === 5 && evt.erreurRoutage) {
       q.trMaj.run({ idPaquet: id, statut: 'echec', duree: Date.now() - attente.heure, detail: evt.resume, aller: null, snrAller: null, retour: null, snrRetour: null });
       enAttente.delete(id);
-      journal(`traceroute vers ${idNoeud(attente.cible)} : ${evt.resume}`);
+      journal(`traceroute to ${idNoeud(attente.cible)}: ${evt.resume}`);
       if (apresSynchro) apresSynchro();
     }
   }
@@ -384,7 +384,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
     const heure = Date.now();
     q.trInserer.run(id, etat.noeudLocal, cible, heure, declencheur);
     enAttente.set(id, { cible, heure });
-    journal(`traceroute ${declencheur} vers ${idNoeud(cible)} envoyé`);
+    journal(`traceroute ${declencheur} to ${idNoeud(cible)} sent`);
     return { id, cible: idNoeud(cible) };
   }
 
@@ -418,7 +418,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
     if (cycleEnCours || !etat.connecte || enConfiguration) return;
     const local = etat.noeudLocal != null ? q.noeud.get(etat.noeudLocal) : null;
     if (local && local.emission != null && local.emission > cfg.emissionMaxPourcent) {
-      journal(`traceroutes automatiques reportés : le module émet déjà ${local.emission.toFixed(1)} % du temps`);
+      journal(`automatic traceroutes postponed: the module is already transmitting ${local.emission.toFixed(1)}% of the time`);
       prochainCycle = Date.now() + 30 * 60000;
       return;
     }
@@ -426,10 +426,10 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
     prochainCycle = Date.now() + cfg.tracerouteIntervalleMinutes * 60000;
     if (!cibles.length) return;
     cycleEnCours = true;
-    journal(`cycle de traceroutes : ${cibles.length} cible(s)`);
+    journal(`traceroute cycle: ${cibles.length} target(s)`);
     for (const c of cibles) {
       if (!etat.connecte) break;
-      try { lancerTraceroute(c, 'auto'); } catch (e) { journal('traceroute impossible :', e.message); }
+      try { lancerTraceroute(c, 'auto'); } catch (e) { journal('traceroute failed:', e.message); }
       await new Promise((r) => setTimeout(r, Math.max(30, cfg.tracerouteEspacementSecondes) * 1000));
     }
     cycleEnCours = false;
@@ -522,7 +522,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
     // Le module choisi est un agent hors ligne : on bascule tout seul sur celui qui vient d'arriver
     const actifHorsLigne = memo.actif && memo.actif.hote !== hote && agents && agents.estAgent(memo.actif.hote) && !agents.liste().some((a) => a.hote === memo.actif.hote);
     if (!arretVoulu && actifHorsLigne && !(socket && !socket.destroyed)) {
-      journal(`« ${memo.actif.hote} » est hors ligne : bascule sur l'agent « ${nom} » qui vient de se connecter`);
+      journal(`"${memo.actif.hote}" is offline: switching to the agent "${nom}" which just connected`);
       connecterA(hote, 1);
       return;
     }
@@ -580,7 +580,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
       j('modifications enregistrées par le module, relecture…');
       await pause(2500);
       await relireConfig();
-      journal(`canaux écrits depuis la carte : ${etat.canaux.join(', ')}`);
+      journal(`channels written from the map: ${etat.canaux.join(', ')}`);
       return canauxDetail();
     } finally { ecritureEnCours = false; }
   }
@@ -610,7 +610,7 @@ function creerSourceRadio(stockage, config, canauxGlobaux, rappels, agents = nul
       if (octets.length > 200) throw new Error(`Message trop long (${octets.length} octets, 200 au maximum)`);
       const id = crypto.randomBytes(4).readUInt32LE(0) >>> 0 || 1;
       envoyer({ packet: { to: vers >>> 0, id, channel: 0, wantAck: true, hopLimit: hopLimitLora, decoded: { portnum: 1, payload: octets } } });
-      journal(`invitation envoyée en message direct à ${idNoeud(vers)}`);
+      journal(`invitation sent as a direct message to ${idNoeud(vers)}`);
       return { id, preset };
     },
     ecouter: (f) => { ecouteurs.add(f); return () => ecouteurs.delete(f); },

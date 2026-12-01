@@ -1,6 +1,6 @@
 # Aperçu en images
 
-Les principaux écrans de la carte, pris sur un vrai réseau (Haute-Loire, novembre 2026) en mode démonstration. Version anglaise : [[Screenshots|English-Aperçu-en-images]].
+Les principaux écrans de la carte, pris sur un vrai réseau (Haute-Loire, novembre 2026) en mode démonstration. Version anglaise : [[Screenshots|Screenshots]].
 
 ## La carte en direct
 Relais, passerelles et nœuds Meshtastic et MeshCore, liaisons radio colorées selon le SNR, tableau de bord et légende.

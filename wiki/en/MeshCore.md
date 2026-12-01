@@ -3,7 +3,7 @@
 The map shows MeshCore **alone or overlaid** on Meshtastic: repeaters, room servers, companions, sensors, observers, measured and inferred links, live packet analyser.
 
 ## The map's companion
-**MeshCore › Companion** tab (administrator). The companion acts as an **observer**: it passes every packet it hears to the map, with the SNR. To link it, see [[Connect a node|Connecter un module]]: Wi-Fi (port 5000), USB or Bluetooth. The companion only serves one client at a time.
+**MeshCore › Companion** tab (administrator). The companion acts as an **observer**: it passes every packet it hears to the map, with the SNR. To link it, see [[Connect a node|Connect-a-Node]]: Wi-Fi (port 5000), USB or Bluetooth. The companion only serves one client at a time.
 
 ### Companion tools
 - **📡 Who hears me directly?**: 0-hop call; every repeater that hears it answers. Table with the SNR at which **it hears you**, the one at which **you hear it**, and the distance. No password, automatic every 6 h. Right after, the map asks each repeater heard for its regions and its **owner info** (👤 under its name, if the repeater has it set).
@@ -110,7 +110,7 @@ MeshCore has no worldwide public MQTT server, but several communities openly pub
 Channels already present in the linked companion are decrypted automatically.
 
 ## MeshCore topology and simulation
-*Tools › MeshCore topology and simulation*: see [[Topology and simulation|Topologie et simulation]].
+*Tools › MeshCore topology and simulation*: see [[Topology and simulation|Topology-and-Simulation]].
 
 ## Region audit and ID collisions
 In *MeshCore › Program*:

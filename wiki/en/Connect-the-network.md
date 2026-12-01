@@ -29,7 +29,7 @@ Packets encrypted with an unknown key show as “encrypted”: you see them go b
 Meshtastic writes all its messages (positions, telemetry, messages, configuration…) in the binary **Protocol Buffers** format. The [meshtastic/protobufs](https://github.com/meshtastic/protobufs) repository describes it. The map already embeds them and keeps them up to date: **there is nothing to install**. The MQTT module's “JSON” option is not needed (and it is incomplete).
 
 ## The map's radio node
-Optional to look at the map, **essential to program nodes remotely** and to send messages. See [[Connect a node|Connecter un module]].
+Optional to look at the map, **essential to program nodes remotely** and to send messages. See [[Connect a node|Connect-a-Node]].
 
 ## MeshCore channels
 See [[MeshCore]]: `Public`, `#name` for a hashtag channel (the exact name is enough), `Name=secret` for a private channel.

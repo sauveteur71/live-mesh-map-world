@@ -17,7 +17,7 @@ function creerEcoutes({ config, fabriquerRadio, fabriquerCompanion, journal, sur
   const fichier = path.join(path.dirname(config.fichierBase), 'modules-ecoute.json');
   let memo = { meshtastic: [], meshcore: [] };
   try { memo = { ...memo, ...lireJson(fichier) }; } catch { /* aucun */ }
-  const sauver = () => { try { ecrireSur(fichier, JSON.stringify(memo, null, 1)); } catch (e) { journal('sauvegarde des modules en écoute impossible :', e.message); } };
+  const sauver = () => { try { ecrireSur(fichier, JSON.stringify(memo, null, 1)); } catch (e) { journal('could not save listening modules:', e.message); } };
   const radios = new Map(); // "hote:port" -> { hote, port, nom, navigateur, source, instance }
   const companions = new Map(); // clé -> { cle, cible, nom, navigateur, source, instance }
   const cleRadio = (hote, port) => `${hote}:${port}`;
@@ -33,14 +33,14 @@ function creerEcoutes({ config, fabriquerRadio, fabriquerCompanion, journal, sur
     r.instance = fabriquerRadio({ hote, port, nom });
     radios.set(k, r);
     if (!navigateur && !memo.meshtastic.some((m) => m.hote === hote && m.port === port)) { memo.meshtastic.push({ hote, port, nom }); sauver(); }
-    journal(`module Meshtastic « ${nom || hote} » ajouté en écoute`);
+    journal(`Meshtastic module "${nom || hote}" added to listening`);
     changer();
     return r;
   }
   function retirerRadio(hote, port) {
     const k = cleRadio(hote, port);
     const r = radios.get(k);
-    if (r) { try { r.instance.detruire(); } catch (e) { journal('arrêt :', e.message); } radios.delete(k); journal(`module Meshtastic « ${r.nom || hote} » retiré de l'écoute`); }
+    if (r) { try { r.instance.detruire(); } catch (e) { journal('shutdown:', e.message); } radios.delete(k); journal(`Meshtastic module "${r.nom || hote}" removed from listening`); }
     const avant = memo.meshtastic.length;
     memo.meshtastic = memo.meshtastic.filter((m) => !(m.hote === hote && m.port === port));
     if (memo.meshtastic.length !== avant) sauver();
@@ -59,18 +59,18 @@ function creerEcoutes({ config, fabriquerRadio, fabriquerCompanion, journal, sur
     companions.set(cle, c);
     if (navigateur) {
       c.instance.brancherNavigateur(navigateur, c.nom, source || 'USB');
-      navigateur.on('close', () => { if (companions.get(cle) === c) { try { c.instance.detruire(); } catch { /* déjà */ } companions.delete(cle); journal(`companion « ${c.nom} » (navigateur) retiré de l'écoute`); changer(); } });
+      navigateur.on('close', () => { if (companions.get(cle) === c) { try { c.instance.detruire(); } catch { /* déjà */ } companions.delete(cle); journal(`companion "${c.nom}" (browser) removed from listening`); changer(); } });
     } else {
       if (!memo.meshcore.some((m) => cleCompanion(m.cible) === cle)) { memo.meshcore.push({ cible, nom }); sauver(); }
       c.instance.demarrer();
     }
-    journal(`companion MeshCore « ${c.nom} » ajouté en écoute`);
+    journal(`MeshCore companion "${c.nom}" added to listening`);
     changer();
     return c;
   }
   function retirerCompanion(cle) {
     const c = companions.get(cle);
-    if (c) { try { c.instance.detruire(); } catch { /* déjà */ } companions.delete(cle); journal(`companion « ${c.nom} » retiré de l'écoute`); }
+    if (c) { try { c.instance.detruire(); } catch { /* déjà */ } companions.delete(cle); journal(`companion "${c.nom}" removed from listening`); }
     const avant = memo.meshcore.length;
     memo.meshcore = memo.meshcore.filter((m) => cleCompanion(m.cible) !== cle);
     if (memo.meshcore.length !== avant) sauver();
@@ -112,7 +112,7 @@ function creerEcoutes({ config, fabriquerRadio, fabriquerCompanion, journal, sur
       c.instance.demarrer();
     }
     const n = radios.size + companions.size;
-    if (n) journal(`${n} module(s) en écoute`);
+    if (n) journal(`${n} listening module(s)`);
   }
 
   return { ajouterRadio, retirerRadio, estRadio, radio, ajouterCompanion, retirerCompanion, estCompanion, cleCompanion, agentDisponible, liste, demarrer, companions: () => [...companions.values()].map((c) => c.instance) };

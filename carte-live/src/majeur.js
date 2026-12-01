@@ -30,7 +30,7 @@ function lireJeton() {
   const t = crypto.randomBytes(24).toString('hex');
   fs.writeFileSync(f, t + '\n', { mode: 0o640 });
   try { fs.chownSync(f, 1000, 1000); } catch { /* la carte tourne en « node » (1000) */ }
-  journal('jeton créé dans', f);
+  journal('token created in', f);
   return t;
 }
 
@@ -135,7 +135,7 @@ async function mettreAJour() {
     await docker('POST', `/containers/${ancien.Id}/start`).catch(() => {});
     throw e;
   }
-  await docker('DELETE', `/containers/${ancien.Id}`).catch((e) => journal('ancien conteneur non supprimé :', e.message));
+  await docker('DELETE', `/containers/${ancien.Id}`).catch((e) => journal('old container not removed:', e.message));
   // Ménage : l'ancienne image si plus rien ne l'utilise
   if (ancienneImg) await docker('DELETE', `/images/${enc(ancienneImg.Id)}`).catch(() => {});
   noter('termine', 'mise à jour terminée');
@@ -155,4 +155,4 @@ http.createServer((req, res) => {
     return repondre(202, { lance: true });
   }
   repondre(404, { erreur: 'inconnu' });
-}).listen(PORT, () => journal(`prêt sur le port ${PORT} (service à mettre à jour : ${SERVICE})`));
+}).listen(PORT, () => journal(`ready on port ${PORT} (service to update: ${SERVICE})`));

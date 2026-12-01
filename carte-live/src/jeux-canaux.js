@@ -20,7 +20,7 @@ function creerJeuxCanaux({ config, chiffreur, journal = () => {} }) {
   const fichier = path.join(path.dirname(config.fichierBase), 'jeux-canaux.json');
   let jeux = {};
   try { jeux = lireJson(fichier).jeux || {}; } catch { /* aucun */ }
-  const sauver = () => { try { ecrireSur(fichier, JSON.stringify({ jeux }), { mode: 0o600 }); } catch (e) { journal('[Jeux de canaux] enregistrement impossible :', e.message); } };
+  const sauver = () => { try { ecrireSur(fichier, JSON.stringify({ jeux }), { mode: 0o600 }); } catch (e) { journal('[Channel sets] could not save:', e.message); } };
   const porteeValide = (p) => p === 'carte' || /^adrasec:[0-9A-Z]{1,3}$/.test(p);
   const genre = (c) => (c.cle ? 'prive' : 'public');
 
@@ -60,7 +60,7 @@ function creerJeuxCanaux({ config, chiffreur, journal = () => {} }) {
     });
     jeux[portee] = { canaux, maj: Date.now(), auteur: auteur || null };
     sauver();
-    journal(`[Jeux de canaux] ${portee} : ${canaux.map((c) => c.nom).join(', ') || 'vide'} (${auteur || '?'})`);
+    journal(`[Channel sets] ${portee}: ${canaux.map((c) => c.nom).join(', ') || 'empty'} (${auteur || '?'})`);
     return vue(portee, true);
   }
   // Clé en clair, pour l'écrire sur une radio (jamais renvoyée à une page)

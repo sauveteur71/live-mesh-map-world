@@ -36,7 +36,7 @@ function creerSitesRoutiers(config, journal) {
       });
       donnees = { date: Date.now(), source: 'inforoute43.fr', sites };
       try { ecrireSur(fichier, JSON.stringify(donnees)); } catch { /* lecture seule */ }
-      journal(`[Sites routiers] ${sites.length} sites chargés (inforoute43.fr)`);
+      journal(`[Road sites] ${sites.length} site(s) loaded (inforoute43.fr)`);
     } catch (e) { journal('[Sites routiers] chargement impossible :', e.message); }
     return donnees || { date: null, sites: [] };
   }

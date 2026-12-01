@@ -1,34 +1,34 @@
 **Getting started**
 - [[Home]]
-- [[Screenshots|Aperçu-en-images]]
+- [[Screenshots|Screenshots]]
 - [[Installation]]
-- [[Connect the network|Brancher le réseau]]
-- [[Connect a node|Connecter un module]]
+- [[Connect the network|Connect-the-network]]
+- [[Connect a node|Connect-a-Node]]
 - [[The agent|Agent]]
 
 **Using**
-- [[The map|La carte]]
+- [[The map|The-Map]]
 - [[Messages]]
-- [[Coverage and sites|Couverture et sites]]
-- [[Topology and simulation|Topologie et simulation]]
-- [[Traffic control|Contrôle du trafic]]
+- [[Coverage and sites|Coverage-and-Sites]]
+- [[Topology and simulation|Topology-and-Simulation]]
+- [[Traffic control|Traffic-Control]]
 
 **Administration**
-- [[Remote programming|Programmation à distance]]
-- [[Teams|Équipes]]
-- [[Alert sectors and emergency mode|Secteurs-et-mode-urgence]]
-- [[Reports|Signalements]]
-- [[Growing the network|Faire grandir le réseau]]
+- [[Remote programming|Remote-Programming]]
+- [[Teams|Teams]]
+- [[Alert sectors and emergency mode|Alert-Sectors-and-Emergency-Mode]]
+- [[Reports]]
+- [[Growing the network|Growing-the-Network]]
 - [[MeshCore]]
-- [[Cross-network bridge|Passerelle inter-réseaux]]
-- [[Accounts and security|Comptes et sécurité]]
+- [[Cross-network bridge|Cross-Network-Bridge]]
+- [[Accounts and security|Accounts-and-Security]]
 - [[PostgreSQL archive|Archive PostgreSQL]]
 
 **Help**
-- [[Troubleshooting|Dépannage]]
-- [[Versions and compatibility|Versions et compatibilité]]
+- [[Troubleshooting|Troubleshooting]]
+- [[Versions and compatibility|Versions-and-Compatibility]]
 
 **🇫🇷 Français**
 - [[Documentation en français|Français-Home]]
-- [[Rivers and flood alerts|Rivières-et-alerte-crue]]
-- [[LoRaWAN sensors|Capteurs-LoRaWAN]]
+- [[Rivers and flood alerts|Rivers-and-Flood-Alerts]]
+- [[LoRaWAN sensors|LoRaWAN-Sensors]]

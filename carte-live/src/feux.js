@@ -119,7 +119,7 @@ function creerFeux({ config, journal = () => {}, diffuser = () => {} }) {
         nouveaux.push(...lireCsv(await r.text(), s.id, emprise));
       } catch (e) { erreurs.push(`${s.id} : ${e.message}`); }
     }
-    if (erreurs.length === sources.length) { erreur = erreurs.join(' · '); journal('[Feux] lecture impossible :', erreur); return; }
+    if (erreurs.length === sources.length) { erreur = erreurs.join(' · '); journal('[Wildfires] read failed:', erreur); return; }
     erreur = erreurs.length ? erreurs.join(' · ') : null;
     // Fusion : un même foyer (même satellite, même passage, même point) n'est gardé qu'une fois
     const cle = (f) => `${f.source}|${f.heure}|${f.lat.toFixed(4)}|${f.lon.toFixed(4)}`;
@@ -166,14 +166,14 @@ function creerFeux({ config, journal = () => {}, diffuser = () => {} }) {
         foyers = foyers.filter((f) => f.heure >= Date.now() - GARDE_MS).sort((a, b) => b.heure - a.heure);
         enregistrer();
       }
-    } catch (e) { msg.erreur = e.message; journal('[Feux] Meteosat :', e.message); }
+    } catch (e) { msg.erreur = e.message; journal('[Wildfires] Meteosat:', e.message); }
   }
   if (msg.actif) {
     setTimeout(() => lireMeteosat(), 40000).unref();
     setInterval(() => lireMeteosat(), 5 * 60000).unref();
   }
-  setTimeout(() => lire().catch((e) => journal('[Feux]', e.message)), 20000).unref();
-  setInterval(() => lire().catch((e) => journal('[Feux]', e.message)), 30 * 60000).unref();
+  setTimeout(() => lire().catch((e) => journal('[Wildfires]', e.message)), 20000).unref();
+  setInterval(() => lire().catch((e) => journal('[Wildfires]', e.message)), 30 * 60000).unref();
 
   const avecDfci = (f) => { try { return { ...f, dfci: versDfci(f.lat, f.lon) || null }; } catch { return f; } };
   function etat(heures = 24) {

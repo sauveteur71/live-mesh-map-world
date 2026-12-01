@@ -88,7 +88,7 @@ function creerAdrasec({ config, journal = () => {}, diffuser = () => {}, positio
   const groupesDeCompte = (cid) => Object.keys(racine.groupes).sort().filter((k) => racine.groupes[k].membres[cid]);
   const groupeDeCompte = (cid) => groupesDeCompte(cid)[0] || null;
   const nomGroupe = (code) => (racine.groupes[code] || {}).nom || 'Groupe ' + code;
-  const signalerSuppression = (code, eid) => { try { surEquipeSupprimee(cleEquipe(code, eid)); } catch (e) { journal('[Groupe radio] secteurs de l’équipe supprimée :', e.message); } };
+  const signalerSuppression = (code, eid) => { try { surEquipeSupprimee(cleEquipe(code, eid)); } catch (e) { journal('[Radio group] sectors for the deleted team:', e.message); } };
   const ctx = { actif: () => racine.actif, sauver, journal, diffuser, positionDe, nomDe, radioPoint, groupeDeCompte, groupesDeCompte, nomGroupe, signalerSuppression, radioTexte, etatEnvoi, radioConnecte, santeDe, traceDe };
   const instances = new Map();
   const inst = (code) => {
@@ -140,9 +140,9 @@ function creerAdrasec({ config, journal = () => {}, diffuser = () => {}, positio
       if (Object.keys(g.membres).length || g.recherches.length || g.mainCourante.length) throw new Error('Ce groupe a encore des membres ou un historique : retirez d’abord les membres et attendez la fin de la conservation');
       delete racine.groupes[c]; instances.delete(c);
       for (const e of g.equipes || []) signalerSuppression(c, e.id); // secteurs d'alerte qui suivaient ces équipes
-      journal(`[Groupe radio] ${g.nom} supprimé par ${auteur}`);
+      journal(`[Radio group] ${g.nom} deleted by ${auteur}`);
     } else if (g) { if (b.nom !== undefined) g.nom = txt(b.nom, 40) || g.nom; if (b.zone !== undefined) g.zone = txt(b.zone, 80) || null; }
-    else { racine.groupes[c] = vide(c, txt(b.nom, 40), txt(b.zone, 80)); journal(`[Groupe radio] ${racine.groupes[c].nom} créé par ${auteur}`); }
+    else { racine.groupes[c] = vide(c, txt(b.nom, 40), txt(b.zone, 80)); journal(`[Radio group] ${racine.groupes[c].nom} created by ${auteur}`); }
     sauver(true);
     return { groupes: listeGroupes() };
   }
@@ -178,14 +178,14 @@ function creerAdrasec({ config, journal = () => {}, diffuser = () => {}, positio
     if (!Number.isInteger(cid)) throw new Error('Compte inconnu : il a peut-être été supprimé, rechargez la page');
     const actuels = groupesDeCompte(cid), actuel = actuels[0] || null;
     if (!b.groupe) {
-      for (const c of actuels) { delete racine.groupes[c].membres[cid]; journal(`[Groupe radio] compte ${cid} retiré de ${nomGroupe(c)} par ${auteur}`); }
+      for (const c of actuels) { delete racine.groupes[c].membres[cid]; journal(`[Radio group] account ${cid} removed from ${nomGroupe(c)} by ${auteur}`); }
       sauver(true);
       return { groupe: null, president: false, groupes: [] };
     }
     let code = String(b.groupe).toUpperCase();
     // Premier groupe du compte : celui où il est déjà, sinon le premier groupe existant de la carte
     if (code === 'AUTO') code = actuel || Object.keys(racine.groupes).sort()[0];
-    if (!racine.groupes[code]) { if (!/^[A-Z0-9][A-Z0-9-]{0,7}$/.test(code)) throw new Error('Groupe radioamateur inconnu'); racine.groupes[code] = vide(code); journal(`[Groupe radio] ${racine.groupes[code].nom} créé par ${auteur}`); }
+    if (!racine.groupes[code]) { if (!/^[A-Z0-9][A-Z0-9-]{0,7}$/.test(code)) throw new Error('Groupe radioamateur inconnu'); racine.groupes[code] = vide(code); journal(`[Radio group] ${racine.groupes[code].nom} created by ${auteur}`); }
     if (!racine.actif) racine.actif = true;
     // Déjà membre de ce groupe : sa fiche. Membre d'un seul autre : il change de groupe (la case des comptes
     // n'en gère qu'un). Membre de plusieurs : il y est ajouté (les fiches se gèrent dans la page du groupe).
@@ -197,7 +197,7 @@ function creerAdrasec({ config, journal = () => {}, diffuser = () => {}, positio
     racine.groupes[code].membres[cid] = m;
     delete racine.groupes[code].demandes[cid];
     sauver(true);
-    journal(`[Groupe radio] compte ${cid} : ${m.responsable ? 'responsable' : 'membre'} de ${nomGroupe(code)} (par ${auteur})`);
+    journal(`[Radio group] account ${cid}: ${m.responsable ? 'manager' : 'member'} of ${nomGroupe(code)} (by ${auteur})`);
     return { groupe: code, president: !!m.responsable, groupes: groupesDeCompte(cid) };
   }
   // Nouvelle fiche d'un compte déjà membre d'un autre groupe de la carte : ce qui tient à la personne la suit
@@ -396,7 +396,7 @@ function creerGroupe(g, ctx) {
     if (!Number.isInteger(cid)) throw new Error('Compte inconnu : il a peut-être été supprimé, rechargez la page');
     if (!parAdmin && g.membres[cid] && g.membres[cid].responsable && (b.membre === false || b.responsable === false)) throw new Error('Seul un administrateur de la carte peut retirer un responsable');
     if (b.membre === false) {
-      if (g.membres[cid]) { delete g.membres[cid]; journal(`[Groupe radio] compte ${cid} retiré par ${auteur}`); }
+      if (g.membres[cid]) { delete g.membres[cid]; journal(`[Radio group] account ${cid} removed by ${auteur}`); }
       sauver(true);
       return { ok: true };
     }
@@ -434,13 +434,13 @@ function creerGroupe(g, ctx) {
         if (b.noeud === undefined && a.noeud) m.noeud = a.noeud;
         m.importe = { de: a.source, heure: a.heure };
         g.attentes.splice(i, 1);
-        journal(`[Groupe radio] fiche en attente « ${cle} » rattachée au compte ${cid} (importée de ${a.source})`);
+        journal(`[Radio group] pending record "${cle}" attached to account ${cid} (imported from ${a.source})`);
       }
     }
     g.membres[cid] = m;
     if (g.demandes) delete g.demandes[cid]; // demande d'adhésion satisfaite
     sauver(true);
-    journal(`[Groupe radio] membre ${cid} mis à jour par ${auteur}${m.licencie ? ' (licencié ' + m.indicatif + ')' : ''}`);
+    journal(`[Radio group] member ${cid} updated by ${auteur}${m.licencie ? ' (licensed ' + m.indicatif + ')' : ''}`);
     return { ok: true, membre: m };
   }
   // ---- Demandes d'adhésion (un compte de la carte demande à rejoindre la section) ------------------------------
@@ -453,13 +453,13 @@ function creerGroupe(g, ctx) {
     const qualite = ['radioamateur', 'swl'].includes(b.qualite) ? b.qualite : null;
     g.demandes[compte.id] = { heure: Date.now(), qualite, indicatif: qualite === 'swl' ? null : ind || null, numeroSwl: qualite === 'swl' ? txt(b.numeroSwl, 20).toUpperCase() || null : null, message: txt(b.message, 300) || null };
     sauver(true);
-    journal(`[Groupe radio] demande d'adhésion du compte ${compte.id} (${g.nom})`);
+    journal(`[Radio group] membership request from account ${compte.id} (${g.nom})`);
     diffuser({ genre: 'adrasec', quoi: 'demande' });
     return { ok: true };
   }
   function refuserDemande(compteId, auteur) {
     const cid = Number(compteId);
-    if (g.demandes && g.demandes[cid]) { delete g.demandes[cid]; sauver(true); journal(`[Groupe radio] demande du compte ${cid} refusée par ${auteur}`); }
+    if (g.demandes && g.demandes[cid]) { delete g.demandes[cid]; sauver(true); journal(`[Radio group] request from account ${cid} refused by ${auteur}`); }
     return { ok: true };
   }
   const demandeDe = (compte) => (compte && g.demandes && g.demandes[compte.id]) || null;
@@ -609,9 +609,9 @@ function creerGroupe(g, ctx) {
       const p = positionDe(de);
       if (!p || p.lat == null) throw new Error('position du nœud inconnue');
       ajouterReleve(null, { gisement: lu.gisement, incertitude: lu.incertitude, lat: p.lat, lon: p.lon, source: 'gps', equipe: m.equipe, auteur: m.indicatif || nomDe(de) || '!' + de.toString(16), note: 'reçu par radio' }, 'radio');
-      journal(`[Groupe radio] relevé radio de ${m.indicatif || de} : ${lu.gisement}°`);
+      journal(`[Radio group] radio bearing from ${m.indicatif || de}: ${lu.gisement}°`);
     } catch (e) {
-      journal(`[Groupe radio] relevé radio de ${m.indicatif || de} ignoré : ${e.message}`);
+      journal(`[Radio group] radio bearing from ${m.indicatif || de} ignored: ${e.message}`);
     }
   }
 
@@ -868,7 +868,7 @@ function creerGroupe(g, ctx) {
     for (const f of aAttendre) g.attentes.push({ id: id(), heure: Date.now(), par: auteur, source: nomSection, ...f });
     sauver(true);
     const hist = `${h.mc.length} entrée(s) de main courante, ${h.rech.length} recherche(s), ${h.rel.length} relevé(s)`;
-    journal(`[Groupe radio] import depuis ${nomSection} par ${auteur} : ${r.rattaches.length} rattaché(s), ${r.attentes.length} en attente, ${aCreer.length} équipe(s) créée(s), ${hist}`);
+    journal(`[Radio group] import from ${nomSection} by ${auteur}: ${r.rattaches.length} attached, ${r.attentes.length} pending, ${aCreer.length} team(s) created, ${hist}`);
     ajouterMc(null, { texte: `Import de la section depuis « ${nomSection} » : ${aCreer.length} équipe(s) créée(s), ${r.rattaches.length} membre(s) rattaché(s) à un compte, ${r.attentes.length} fiche(s) en attente d’activation, ${hist} repris`, type: 'information' }, { auteur });
     diffuser({ genre: 'adrasec', quoi: 'membres' });
     if (h.mc.length || h.rech.length || h.rel.length) diffuser({ genre: 'adrasec', quoi: 'main-courante' });
@@ -879,7 +879,7 @@ function creerGroupe(g, ctx) {
     if (i < 0) throw new Error('Fiche en attente inconnue');
     const [a] = g.attentes.splice(i, 1);
     sauver(true);
-    journal(`[Groupe radio] fiche en attente « ${cleAttente(a)} » retirée par ${auteur}`);
+    journal(`[Radio group] pending record "${cleAttente(a)}" removed by ${auteur}`);
     return { ok: true };
   }
 

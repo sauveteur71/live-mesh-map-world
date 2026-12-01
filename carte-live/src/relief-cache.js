@@ -125,7 +125,7 @@ function creerCacheRelief({ dossier, journal = () => {}, verrous = () => new Set
     }
     enregistrer();
     if (supprimees.length || refusees.length) {
-      journal(`[Relief] purge du relief par ${qui} : ${supprimees.length} zone(s) supprimée(s) (${(octets / 1048576).toFixed(1)} Mo libérés)${supprimees.length ? ' : ' + supprimees.slice(0, 20).join(', ') : ''}${refusees.length ? `, ${refusees.length} gardée(s) (en cours d’utilisation)` : ''}`);
+      journal(`[Relief] relief purge by ${qui}: ${supprimees.length} zone(s) deleted (${(octets / 1048576).toFixed(1)} MB freed)${supprimees.length ? ': ' + supprimees.slice(0, 20).join(', ') : ''}${refusees.length ? `, ${refusees.length} kept (in use)` : ''}`);
     }
     return { supprimees, refusees, octetsLiberes: octets };
   }
@@ -146,7 +146,7 @@ function creerCacheRelief({ dossier, journal = () => {}, verrous = () => new Set
       supprimees.push(z.code);
     }
     enregistrer();
-    if (supprimees.length) journal(`[Relief] plafond de ${plafondGo} Go dépassé : ${supprimees.length} zone(s) la(les) moins utilisée(s) supprimée(s) (${(octets / 1048576).toFixed(1)} Mo) : ${supprimees.slice(0, 20).join(', ')}`);
+    if (supprimees.length) journal(`[Relief] ${plafondGo} GB cap exceeded: ${supprimees.length} least used zone(s) deleted (${(octets / 1048576).toFixed(1)} MB): ${supprimees.slice(0, 20).join(', ')}`);
     return { supprimees, octetsLiberes: octets };
   }
 

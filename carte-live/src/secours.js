@@ -347,7 +347,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       if (nums.length !== 1) continue; // inconnu, ou plusieurs nœuds portent ce nom : à trancher à la main
       if (!q.noeud.get(nums[0]) && !libre(nums[0])) continue;
       db.transaction(() => { q.ajouterNoeud.run(nums[0], Date.now(), a.par || null); q.rangerNoeud.run(a.organisation && q.organisation.get(a.organisation) ? a.organisation : null, nums[0]); q.retirerAttente.run(a.cle); })();
-      journal(`[Secours] nœud ${idNoeud(nums[0])} (« ${a.nom} ») attribué à l’espace ${code} : il était attendu par son nom court`);
+      journal(`[Emergency] node ${idNoeud(nums[0])} ("${a.nom}") assigned to space ${code}: it was expected by its short name`);
       n++;
     }
     if (n) touche();
@@ -496,7 +496,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
     const a = courriels();
     if (!option('courriel') || !a.length || !courriel || !courriel.actif()) return;
     courrielsRecents = courrielsRecents.filter((t) => Date.now() - t < 3600000);
-    if (courrielsRecents.length >= COURRIELS_HEURE) { journal(`[Secours] alerte e-mail non envoyée (${code}) : ${COURRIELS_HEURE} par heure au plus`); return; }
+    if (courrielsRecents.length >= COURRIELS_HEURE) { journal(`[Emergency] email alert not sent (${code}): at most ${COURRIELS_HEURE} per hour`); return; }
     courrielsRecents.push(Date.now());
     const dfci = x.lat != null ? versDfci(x.lat, x.lon) : null, e = x.equipe && q.equipe.get(x.equipe);
     const texte = [`${lire('nom', code)} — intervention urgente`, '', x.titre, G().interventions[x.genre] || '', x.detail || null,
@@ -506,7 +506,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       '', 'Message automatique de l’espace Secours : ne pas répondre.'].filter((l) => l != null).join('\n');
     Promise.resolve().then(() => courriel.envoyer({ a: a.join(', '), sujet: `[${lire('nom', code)}] Urgent : ${x.titre}`, texte }))
       .then(() => { try { ajouterMc({ texte: `Alerte e-mail envoyée (${a.length} adresse${a.length > 1 ? 's' : ''}) : ${x.titre}`, type: 'message-emis', intervention: x.id }, 'carte', 'courriel'); } catch { /* espace fermé entre-temps */ } })
-      .catch((err) => { journal(`[Secours] alerte e-mail impossible (${code}) :`, err.message); try { ajouterMc({ texte: `Alerte e-mail non partie : ${x.titre}`, type: 'information', intervention: x.id }, 'carte', 'courriel'); } catch { /* espace fermé entre-temps */ } });
+      .catch((err) => { journal(`[Emergency] email alert failed (${code}):`, err.message); try { ajouterMc({ texte: `Alerte e-mail non partie : ${x.titre}`, type: 'information', intervention: x.id }, 'carte', 'courriel'); } catch { /* espace fermé entre-temps */ } });
   }
 
   // ---- Main courante ----------------------------------------------------------------------------------------------
@@ -544,7 +544,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       // Nœud inconnu de l'espace, mais sur son canal réservé (il en a la clé) : noté tel quel, sans effet sur les équipes
       if (!surCanalReserve(evt)) return false;
       const t = txt(evt.texte, 240);
-      if (!dejaVu(`${de}:${t}`)) { try { ajouterMc({ texte: t, type: 'message-recu' }, `${nomDe(de) || idNoeud(de)} (nœud hors espace)`, 'radio'); } catch (err) { journal(`[Secours] message du canal réservé ignoré (${code}) :`, err.message); } }
+      if (!dejaVu(`${de}:${t}`)) { try { ajouterMc({ texte: t, type: 'message-recu' }, `${nomDe(de) || idNoeud(de)} (nœud hors espace)`, 'radio'); } catch (err) { journal(`[Emergency] reserved channel message ignored (${code}):`, err.message); } }
       return true;
     }
     const texte = txt(evt.texte, 240);
@@ -565,7 +565,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       } else {
         ajouterMc({ texte, type: 'message-recu', equipe: e ? e.id : null }, auteur, 'radio');
       }
-    } catch (err) { journal(`[Secours] message radio de ${idNoeud(de)} ignoré (${code}) :`, err.message); }
+    } catch (err) { journal(`[Emergency] radio message from ${idNoeud(de)} ignored (${code}):`, err.message); }
     return true;
   }
   // Point de passage Meshtastic posé par le nœud d'une équipe : une intervention à cet endroit. Le même point
@@ -583,7 +583,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       if (w.lat == null || w.lon == null) return true;
       if (existante && existante.statut !== 'terminee') majIntervention(existante.id, { titre, detail: txt(w.description, 600) || existante.detail, lat: w.lat, lon: w.lon }, auteur, 'radio');
       else majIntervention(null, { titre, detail: txt(w.description, 600), lat: w.lat, lon: w.lon, equipe: e ? e.id : null }, auteur, 'radio', w.id);
-    } catch (err) { journal(`[Secours] point de passage de ${idNoeud(de)} ignoré (${code}) :`, err.message); }
+    } catch (err) { journal(`[Emergency] waypoint from ${idNoeud(de)} ignored (${code}):`, err.message); }
     return true;
   }
 
@@ -643,7 +643,7 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       for (const e of cibles.slice(1)) {
         await new Promise((ok) => setTimeout(ok, espacement));
         try { un(e); } catch (err) {
-          journal(`[Secours] envoi radio vers ${idNoeud(e.noeud)} impossible (${code}) :`, err.message);
+          journal(`[Emergency] radio send to ${idNoeud(e.noeud)} failed (${code}):`, err.message);
           try { ajouterMc({ texte: `Envoi par radio à ${e.nom} impossible : ${err.message}`, type: 'message-emis', equipe: e.id, intervention: inter }, auteur, 'radio'); } catch { /* espace fermé entre-temps */ }
         }
       }
@@ -870,7 +870,7 @@ function creerSecours({ config, journal = () => {}, positionDe = () => null, nom
     for (const f of noms) {
       const m = /^([a-z0-9][a-z0-9-]{1,30}[a-z0-9])\.db$/.exec(f);
       if (!m || espaces.has(m[1])) continue;
-      try { espaces.set(m[1], ouvrirEspace(path.join(dossier, f), m[1], ctx)); } catch (e) { journal(`[Secours] espace ${m[1]} illisible :`, e.message); }
+      try { espaces.set(m[1], ouvrirEspace(path.join(dossier, f), m[1], ctx)); } catch (e) { journal(`[Emergency] space ${m[1]} unreadable:`, e.message); }
     }
   }
   charger();
@@ -882,7 +882,7 @@ function creerSecours({ config, journal = () => {}, positionDe = () => null, nom
   function resoudreAttentes() {
     let connus = null;
     const chercher = (nom) => { if (!connus) { try { connus = noeudsCarte() || []; } catch { connus = []; } } const n = String(nom).toLowerCase(); return connus.filter((x) => String(x.court || '').toLowerCase() === n).map((x) => x.num >>> 0); };
-    for (const e of espaces.values()) { try { e.resoudreAttentes(chercher, () => true); } catch (err) { journal(`[Secours] nœuds en attente de l’espace ${e.code} :`, err.message); } }
+    for (const e of espaces.values()) { try { e.resoudreAttentes(chercher, () => true); } catch (err) { journal(`[Emergency] pending nodes for space ${e.code}:`, err.message); } }
   }
   const lister = () => { resoudreAttentes(); return [...espaces.values()].map((e) => ({ ...e.decrire(), noeudsAttribues: e.lignesNoeuds(), attentes: e.lignesAttentes(), organisations: e.organisations(), canal: e.canalAttribue(), responsables: e.comptes.lister().filter((c) => c.role === 'admin' && c.statut === 'actif').map((c) => c.identifiant) })).sort((a, b) => a.nom.localeCompare(b.nom)); };
   // Ce que voit le sélecteur de l'administrateur de la carte : les nœuds connus de la carte (nom, dernière écoute) et
@@ -935,22 +935,22 @@ function creerSecours({ config, journal = () => {}, positionDe = () => null, nom
       throw err;
     }
     espaces.set(code, e);
-    journal(`[Secours] espace « ${nom} » (${code}, ${b.genre.toUpperCase()}) créé par ${auteur}`);
+    journal(`[Emergency] space "${nom}" (${code}, ${b.genre.toUpperCase()}) created by ${auteur}`);
     return e.decrire();
   }
   function modifier(code, b, auteur) {
     const e = espace(code);
     if (!e) throw new Error('Espace inconnu');
     if (b.nom !== undefined) e.reglages({ nom: b.nom });
-    if (b.noeuds !== undefined) { e.definirNoeuds(verifierNoeuds(e.code, b.noeuds), auteur); journal(`[Secours] nœuds de l’espace ${e.code} redéfinis par ${auteur} (${e.noeudsAttribues().length})`); }
+    if (b.noeuds !== undefined) { e.definirNoeuds(verifierNoeuds(e.code, b.noeuds), auteur); journal(`[Emergency] nodes for space ${e.code} redefined by ${auteur} (${e.noeudsAttribues().length})`); }
     // Organisations de l'espace : { nom, couleur } (nouvelle), { id, nom… } ou { id, supprimer }
     let organisation = null;
     if (b.organisation) organisation = e.majOrganisation(b.organisation.id || null, b.organisation);
     // Nœuds choisis dans la liste de la carte : { noeuds, organisation } (identifiant d'organisation, ou « nouvelle »
     // pour celle créée dans le même appel)
     const org = (v) => (v === 'nouvelle' ? (organisation || {}).id || null : v || null);
-    if (b.attribuer) { const n = e.attribuer(verifierNoeuds(e.code, b.attribuer.noeuds || []), org(b.attribuer.organisation), auteur); journal(`[Secours] ${n.length} nœud(s) attribué(s) à l’espace ${e.code} par ${auteur}`); }
-    if (b.retirer) { const n = e.retirerNoeuds(b.retirer); journal(`[Secours] ${n.length} nœud(s) retiré(s) de l’espace ${e.code} par ${auteur}`); }
+    if (b.attribuer) { const n = e.attribuer(verifierNoeuds(e.code, b.attribuer.noeuds || []), org(b.attribuer.organisation), auteur); journal(`[Emergency] ${n.length} node(s) assigned to space ${e.code} by ${auteur}`); }
+    if (b.retirer) { const n = e.retirerNoeuds(b.retirer); journal(`[Emergency] ${n.length} node(s) removed from space ${e.code} by ${auteur}`); }
     if (b.attendre) {
       const nom = txt(b.attendre.nom, 12);
       e.attendre(nom, org(b.attendre.organisation), auteur);
@@ -969,12 +969,12 @@ function creerSecours({ config, journal = () => {}, positionDe = () => null, nom
         for (const [k, autre] of espaces) if (k !== e.code && String(autre.canalAttribue() || '').toLowerCase() === nom.toLowerCase()) throw new Error(`Le canal « ${nom} » est déjà réservé à l’espace « ${autre.decrire().nom} »`);
         e.definirCanal(c.nom);
       } else e.definirCanal(null);
-      journal(`[Secours] canal réservé de l’espace ${e.code} : ${nom || 'aucun'} (par ${auteur})`);
+      journal(`[Emergency] reserved channel for space ${e.code}: ${nom || 'none'} (by ${auteur})`);
     }
     if (b.responsable) {
       if (!b.responsable.identifiant || !b.responsable.motDePasse) throw new Error('Identifiant et mot de passe du responsable requis');
       e.nommerResponsable(b.responsable);
-      journal(`[Secours] responsable « ${txt(b.responsable.identifiant, 32)} » nommé dans l’espace ${e.code} par ${auteur}`);
+      journal(`[Emergency] manager "${txt(b.responsable.identifiant, 32)}" appointed in space ${e.code} by ${auteur}`);
     }
     return e.decrire();
   }
@@ -988,7 +988,7 @@ function creerSecours({ config, journal = () => {}, positionDe = () => null, nom
     fs.mkdirSync(corbeille, { recursive: true, mode: 0o700 });
     const horodatage = new Date().toISOString().replace(/[:.]/g, '-');
     for (const s of ['', '-wal', '-shm']) { try { fs.renameSync(fichierDe(e.code) + s, path.join(corbeille, `${e.code}-${horodatage}.db${s}`)); } catch { /* fichier annexe absent */ } }
-    journal(`[Secours] espace ${e.code} supprimé par ${auteur} (fichier gardé dans secours/corbeille)`);
+    journal(`[Emergency] space ${e.code} deleted by ${auteur} (file kept in secours/corbeille)`);
     return { ok: true };
   }
 
@@ -1033,8 +1033,8 @@ function creerSecours({ config, journal = () => {}, positionDe = () => null, nom
 
   const entretien = () => {
     for (const e of espaces.values()) {
-      try { e.purger(); } catch (err) { journal(`[Secours] purge de l’espace ${e.code} :`, err.message); }
-      e.copier(path.join(dossier, 'copies')).catch((err) => journal(`[Secours] copie de l’espace ${e.code} impossible :`, err.message));
+      try { e.purger(); } catch (err) { journal(`[Emergency] purge of space ${e.code}:`, err.message); }
+      e.copier(path.join(dossier, 'copies')).catch((err) => journal(`[Emergency] copy of space ${e.code} failed:`, err.message));
     }
   };
   setInterval(entretien, 6 * 3600000).unref();

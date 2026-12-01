@@ -158,12 +158,12 @@ function creerSourceMeshMonitor(stockage, config, apresMiseAJour) {
         erreur: null,
         sources: resultats,
       };
-      journal(`synchronisé : ${resultats.map((r) => `${r.nom} (${r.noeuds} nœuds, ${r.liens} liens, local ${r.local || '?'})`).join(' ; ') || 'aucune source radio'}`);
+      journal(`synced: ${resultats.map((r) => `${r.nom} (${r.noeuds} nodes, ${r.liens} links, local ${r.local || '?'})`).join(' ; ') || 'no radio source'}`);
       if (apresMiseAJour) apresMiseAJour();
       planifier(Math.max(60, mm.intervalleSecondes) * 1000);
     } catch (e) {
       etat = { ...etat, ok: false, erreur: e.message === 'The operation was aborted due to timeout' ? 'MeshMonitor ne répond pas (délai dépassé)' : e.message };
-      journal('erreur :', e.message, '— nouvelle tentative dans 60 s');
+      journal('error:', e.message, '— retrying in 60 s');
       planifier(60000);
     } finally {
       enCours = false;

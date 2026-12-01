@@ -121,7 +121,7 @@ function creerLorawan({ journal = () => {}, reglages = lireReglages(), connecter
     client.on('connect', () => {
       etat.connecte = true; etat.erreur = null; etat.depuis = etat.depuis || Date.now();
       client.subscribe(r.sujets);
-      journal('[LoRaWAN]', `connecté à ${etat.serveur} (${r.sujets.join(', ')})`);
+      journal('[LoRaWAN]', `connected to ${etat.serveur} (${r.sujets.join(', ')})`);
     });
     client.on('message', (sujet, msg) => { try { integrer(sujet, msg); } catch { /* remontée illisible */ } });
     client.on('close', () => { etat.connecte = false; });

@@ -211,7 +211,7 @@ function creerSignalements({ config, radio, administration, companion, reseauMc,
     };
     liste.push(s);
     if (liste.length > 500) liste = liste.slice(-500);
-    journal(`[Signalements] ${TYPES[type].nom} signalé par ${auteur} en ${coords(s)}`);
+    journal(`[Reports] ${TYPES[type].nom} reported by ${auteur} at ${coords(s)}`);
     await diffuserLora(s);
     return vue(s);
   }
@@ -221,7 +221,7 @@ function creerSignalements({ config, radio, administration, companion, reseauMc,
     if (!s) throw new Error('signalement inconnu');
     if (s.fin) throw new Error('signalement déjà terminé');
     s.fin = Date.now(); s.finPar = auteur;
-    journal(`[Signalements] ${s.titre} terminé par ${auteur}`);
+    journal(`[Reports] ${s.titre} closed by ${auteur}`);
     if (annoncer && s.source === 'carte') await diffuserLora(s, true); else { sauver(); diffuser({ genre: 'signalement', id: s.id }); }
     return vue(s);
   }
@@ -264,7 +264,7 @@ function creerSignalements({ config, radio, administration, companion, reseauMc,
       };
       liste.push(s);
       if (liste.length > 500) liste = liste.slice(-500);
-      journal(`[Signalements] reçu de ${s.auteur} : ${s.titre} en ${coords(s)}`);
+      journal(`[Reports] received from ${s.auteur}: ${s.titre} at ${coords(s)}`);
     }
     sauver();
     diffuser({ genre: 'signalement', id: s.id });
@@ -300,7 +300,7 @@ function creerSignalements({ config, radio, administration, companion, reseauMc,
     alertes.liste.push(a);
     if (alertes.liste.length > 200) alertes.liste = alertes.liste.slice(-200);
     sauverAlertes();
-    journal(`[Alertes] ${GENRES[genre]} ${n} envoyée par ${auteur} sur le canal ${canal}`);
+    journal(`[Alerts] ${GENRES[genre]} ${n} sent by ${auteur} on channel ${canal}`);
     diffuser({ genre: 'signalement', alerte: n });
     return a;
   }

@@ -88,7 +88,7 @@ function creerRealisme(dossier, journal, suffixe, emprise) {
       const perime = donnees && Date.now() - donnees.date >= VALIDITE;
       const neuf = { date: Date.now(), ...(perime ? {} : donnees || {}) };
       const aFaire = Object.keys(PARTIES).filter((k) => perime || !Array.isArray(neuf[k]));
-      journal(`[Sites] OpenStreetMap : ${aFaire.join(', ')}…`);
+      journal(`[Sites] OpenStreetMap: ${aFaire.join(', ')}…`);
       const erreurs = [];
       for (const k of aFaire) {
         try { neuf[k] = convertir(k, await requete(PARTIES[k](b))); } catch (e) { erreurs.push(`${k} (${e.message})`); if (perime && donnees && donnees[k]) neuf[k] = donnees[k]; }
@@ -98,7 +98,7 @@ function creerRealisme(dossier, journal, suffixe, emprise) {
       donnees = neuf;
       try { ecrireSur(fichier, JSON.stringify(donnees)); } catch { /* lecture seule */ }
       etat.pret = complet(); etat.date = donnees.date; etat.erreur = erreurs.length ? erreurs.join(' ; ') : null;
-      journal(`[Sites] ${(donnees.supports || []).length} supports, ${(donnees.zones || []).length} zones protégées, ${(donnees.habitations || []).length} lieux habités${erreurs.length ? ' — manquent : ' + erreurs.join(' ; ') : ''}`);
+      journal(`[Sites] ${(donnees.supports || []).length} supports, ${(donnees.zones || []).length} protected zones, ${(donnees.habitations || []).length} inhabited places${erreurs.length ? ' — missing: ' + erreurs.join(' ; ') : ''}`);
       if (erreurs.length && ++essais < 5) setTimeout(() => { charger().then(() => { if (dernierePasse) completer(dernierePasse.points, dernierePasse.apres); }).catch(() => {}); }, 15 * 60000).unref();
       return donnees;
     })().finally(() => { enCours = null; });

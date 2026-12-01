@@ -59,7 +59,7 @@ function creerBlocages(config, journal) {
         const duree = progressif ? Math.min(BLOCAGE_MAX, BLOCAGE_BASE * 2 ** (e.niveau - 1)) : BLOCAGE_BASE;
         e.jusqua = t + duree; e.dernierBlocage = t; e.echecs = [];
         pose = pose || { jusqua: e.jusqua, type: progressif ? 'ip' : 'compte', duree };
-        journal(`[Sécurité] ${progressif ? 'adresse ' + ip + ' bloquée' : 'compte « ' + identifiant + ' » suspendu'} ${Math.round(duree / 60000)} min après ${MAX_ECHECS} échecs de connexion`);
+        journal(`[Security] ${progressif ? 'address ' + ip + ' blocked' : 'account "' + identifiant + '" suspended'} for ${Math.round(duree / 60000)} min after ${MAX_ECHECS} failed login attempts`);
       } else restants = Math.min(restants, MAX_ECHECS - e.echecs.length);
       etat[k] = e;
     }

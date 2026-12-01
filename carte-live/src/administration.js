@@ -173,7 +173,7 @@ function creerAdministration(radio, stockage) {
       to: dest >>> 0, id: crypto.randomBytes(4).readUInt32LE(0) >>> 0 || 1, channel: 0, wantAck: false, hopLimit: info.hopLimit,
       decoded: { portnum: 4, payload: User.encode(User.create(user)).finish(), wantResponse: true },
     });
-    journal(`fiche du module envoyée à ${idNoeud(dest)}`);
+    journal(`module info sent to ${idNoeud(dest)}`);
   }
 
   // Demande sa position à un nœud, comme « Demander la position » de l'appli : paquet POSITION_APP vers le nœud
@@ -190,7 +190,7 @@ function creerAdministration(radio, stockage) {
       decoded: { portnum: 3, payload: Position.encode(Position.create({ time: Math.floor(Date.now() / 1000) })).finish(), wantResponse: true },
     });
     demandesPosition.set(dest, Date.now());
-    journal(`position demandée à ${idNoeud(dest)} par ${auteur}`);
+    journal(`position requested from ${idNoeud(dest)} by ${auteur}`);
     return { demande: Date.now() };
   }
   // Position reçue : réponse à une demande de moins de 10 min ?
@@ -312,7 +312,7 @@ function creerAdministration(radio, stockage) {
     }
     const r = resultatPartiel();
     const bruts = l.canauxBruts.filter((c) => c && c.role !== 'DISABLED');
-    if (l.canauxFin && l.lora) try { require('./reglages-noeuds').enregistrer(dest, { canaux: bruts, lora: l.lora, source: 'lecture LoRa' }); } catch (e) { journal('réglages :', e.message); }
+    if (l.canauxFin && l.lora) try { require('./reglages-noeuds').enregistrer(dest, { canaux: bruts, lora: l.lora, source: 'lecture LoRa' }); } catch (e) { journal('settings:', e.message); }
     journalTache(sections ? `éléments demandés lus (${sections.join(', ')})` : `${r.canaux.length} canal(aux) lus, configuration complète`);
     return r;
   }
@@ -959,7 +959,7 @@ function creerAdministration(radio, stockage) {
     const tache = { id, type, nom: op.nom, auteur, debut: Date.now(), fin: null, params, insister: !!options.insister && type !== 'firmware', avant, mesures: options.mesures || null, noeuds: cibles.map((num) => ({ num, statut: 'en_attente', detail: null, resultat: null })) };
     taches.set(id, tache);
     if (taches.size > 50) taches.delete(taches.keys().next().value);
-    journal(`${op.nom} lancée par ${auteur} sur ${cibles.length} nœud(s)`);
+    journal(`${op.nom} started by ${auteur} on ${cibles.length} node(s)`);
     executerTache(tache);
     return tache;
   }
@@ -1011,7 +1011,7 @@ function creerAdministration(radio, stockage) {
         suivis.delete(n.num >>> 0);
         arrets.delete(n.num >>> 0);
         if (n.statut === 'echec') n.echecs = (n.echecs || 0) + 1;
-        journal(`${op.nom} → ${idNoeud(n.num)} : ${n.statut}${n.detail ? ' (' + n.detail + ')' : ''}`);
+        journal(`${op.nom} -> ${idNoeud(n.num)}: ${n.statut}${n.detail ? ' (' + n.detail + ')' : ''}`);
         sauverTaches();
       }
       // Mode « insister » : les nœuds en échec passager sont repris toutes les 10 min, pendant 2 h au plus
@@ -1022,7 +1022,7 @@ function creerAdministration(radio, stockage) {
         tache.prochainEssai = quand;
         const hh = new Date(quand).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
         for (const n of reprendre) { n.statut = 'en_attente'; n.detail = `${n.detail} — nouvel essai automatique à ${hh} (${n.echecs} échec(s))`; }
-        journal(`${tache.nom} : ${reprendre.length} nœud(s) repris à ${hh}`);
+        journal(`${tache.nom}: ${reprendre.length} node(s) resumed at ${hh}`);
         sauverTaches();
         const attente = setInterval(() => {
           if (tache.arret) {
@@ -1113,14 +1113,14 @@ function creerAdministration(radio, stockage) {
       nonLus: autres.filter((n) => n.statut !== 'ok').map((n) => ({ num: n.num, raison: n.detail })),
     };
     sauverConf();
-    journal(`conformité automatique : ${conf.dernier.conformes.length} conforme(s), ${conf.dernier.ecarts.length} avec écarts, ${conf.dernier.nonLus.length} non lu(s)`);
+    journal(`automatic compliance: ${conf.dernier.conformes.length} compliant, ${conf.dernier.ecarts.length} with discrepancies, ${conf.dernier.nonLus.length} unread`);
   }
   const minuterieConf = setInterval(() => {
     resumerConformite();
     if (!conf.actif) return;
     const h = Number(new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).slice(0, 2));
     if (h !== conf.heure || (conf.lancee && Date.now() - conf.lancee < 20 * 3600000) || !radio.infos().connecte) return;
-    try { lancerConformite(); journal('conformité automatique lancée'); } catch (e) { journal('conformité automatique :', e.message); conf.lancee = Date.now(); sauverConf(); }
+    try { lancerConformite(); journal('automatic compliance started'); } catch (e) { journal('automatic compliance:', e.message); conf.lancee = Date.now(); sauverConf(); }
   }, 5 * 60000);
   if (minuterieConf.unref) minuterieConf.unref();
 
@@ -1155,12 +1155,12 @@ function creerAdministration(radio, stockage) {
       taches.set(t.id, t);
     }
     if (aReprendre.length) {
-      journal(`${aReprendre.length} opération(s) interrompue(s) par le redémarrage : reprise dès que le module radio est connecté`);
+      journal(`${aReprendre.length} operation(s) interrupted by the restart: resuming as soon as the radio module is connected`);
       const debut = Date.now();
       const attendre = setInterval(() => {
         if (radio.infos().connecte) {
           clearInterval(attendre);
-          for (const t of aReprendre) { journal(`${t.nom} reprise (${t.noeuds.filter((n) => n.statut === 'en_attente').length} nœud(s) restant(s))`); executerTache(t); }
+          for (const t of aReprendre) { journal(`${t.nom} resumed (${t.noeuds.filter((n) => n.statut === 'en_attente').length} node(s) remaining)`); executerTache(t); }
         } else if (Date.now() - debut > 30 * 60000) {
           clearInterval(attendre);
           for (const t of aReprendre) { for (const n of t.noeuds) if (n.statut === 'en_attente') { n.statut = 'annule'; n.detail = 'module radio non reconnecté dans les 30 min après le redémarrage'; } t.fin = Date.now(); }
@@ -1199,7 +1199,7 @@ function creerAdministration(radio, stockage) {
     if (!t) throw new Error('Opération inconnue');
     if (t.fin) return t;
     t.arret = true;
-    journal(`${t.nom} arrêtée par ${auteur}`);
+    journal(`${t.nom} stopped by ${auteur}`);
     for (const n of t.noeuds) {
       if (n.statut !== 'en_cours') continue;
       arrets.add(n.num >>> 0);
@@ -1255,7 +1255,7 @@ function creerAdministration(radio, stockage) {
     if (envois.size > 500) envois.delete(envois.keys().next().value);
     sauverEnvois();
     try { radio.injecter({ ...paquet, rxTime: Math.floor(Date.now() / 1000), hopStart: info.hopLimit }); } catch (e) { journal('enregistrement du message :', e.message); }
-    journal(`message ${direct ? 'direct vers ' + idNoeud(vers) : 'sur le canal ' + index} envoyé par ${auteur}`);
+    journal(`message ${direct ? 'direct to ' + idNoeud(vers) : 'on channel ' + index} sent by ${auteur}`);
     return { id, dest: vers, canal: index };
   }
 

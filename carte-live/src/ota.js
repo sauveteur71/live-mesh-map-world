@@ -43,7 +43,7 @@ function creerOta(dossierDonnees, journal) {
       const buf = Buffer.from(await r.arrayBuffer());
       if (buf[0] !== 0xe9 || buf.length < 500000 || buf.length > 8 * 1048576) throw new Error('fichier téléchargé invalide (pas une image ESP32)');
       fs.writeFileSync(f + '.tmp', buf); fs.renameSync(f + '.tmp', f);
-      journal(`[OTA] firmware ${version} pour ${cible} téléchargé (${Math.round(buf.length / 1024)} ko)`);
+      journal(`[OTA] firmware ${version} for ${cible} downloaded (${Math.round(buf.length / 1024)} KB)`);
     }
     const data = fs.readFileSync(f);
     return { data, hash: crypto.createHash('sha256').update(data).digest(), version, fichier: path.basename(f) };
