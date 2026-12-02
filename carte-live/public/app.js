@@ -1347,6 +1347,29 @@ async function chargerFlux() {
     return lignePaquet({ ...p, passerelle: r.passerelle, snr: r.snr, rssi: r.rssi }, false);
   }).join('') || '<div class="vide">En attente de paquets…</div>';
 }
+// ---- Sélection générique d'un nœud (recherche par nom, nom court ou !id) ------------------
+// Utilisée par « Comparer avec un autre nœud » (fiche) ; indépendante du sélecteur de destinataire de message
+// ci-dessous (même présentation, boîte insérée juste après l'élément donné plutôt qu'après #form-envoi).
+function choisirNoeud(exclure, choisi, apres) {
+  const cible = apres || $('#fiche-contenu');
+  let z = $('#choix-noeud');
+  if (z) z.remove();
+  cible.insertAdjacentHTML('beforeend', '<div id="choix-noeud" class="choix-dest"><div class="envoi-ligne"><input id="choix-noeud-q" placeholder="Rechercher un nœud : nom, nom court, !id…" autocomplete="off"><button type="button" class="mini" id="choix-noeud-fermer">✕</button></div><div class="liste" id="choix-noeud-liste"></div></div>');
+  z = $('#choix-noeud');
+  const rendre = () => {
+    const t = $('#choix-noeud-q').value.toLowerCase().trim();
+    const l = [...etat.noeuds.values()].filter((x) => x.num !== exclure && (!t || [x.nomLong, x.nomCourt, x.id].some((v) => v && v.toLowerCase().includes(t))))
+      .sort((a, b) => (b.dernierVu || 0) - (a.dernierVu || 0)).slice(0, 40);
+    $('#choix-noeud-liste').innerHTML = l.map((x) => `<div class="ligne cliquable" data-noeud="${x.num}"><span class="point ${x.statut || 'inactif'}"></span><span class="titre">${esc(x.nomLong || x.id)}<small>${esc(x.nomCourt || '')} · ${esc(x.id || '')}${x.roleFr ? ' · ' + esc(x.roleFr) : ''}</small></span><span class="meta">${x.dernierVu ? ilYa(x.dernierVu) : ''}</span></div>`).join('') || '<div class="vide">Aucun nœud trouvé.</div>';
+    $('#choix-noeud-liste').querySelectorAll('[data-noeud]').forEach((d) => (d.onclick = () => { z.remove(); choisi(Number(d.dataset.noeud)); }));
+  };
+  $('#choix-noeud-q').oninput = rendre;
+  $('#choix-noeud-q').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); const d = $('#choix-noeud-liste [data-noeud]'); if (d) d.click(); } if (e.key === 'Escape') z.remove(); };
+  $('#choix-noeud-fermer').onclick = () => z.remove();
+  rendre();
+  $('#choix-noeud-q').focus();
+}
+
 // ---- Envoi de messages par le module (admin) ---------------------------------------------
 const envoi = { dest: null, suivis: new Map() };
 // Choix du destinataire d'un message direct : recherche par nom, nom court ou !id, nœuds récents d'abord
@@ -3175,6 +3198,7 @@ async function ouvrirFiche(num) {
       ${n.lat != null ? `<button id="couv-relief">Couverture selon le relief</button><label class="champ-mini">antenne <input id="h-relief" type="number" min="0.5" max="80" step="0.5" value="${d.installation && d.installation.hauteur ? d.installation.hauteur : n.infrastructure ? 6 : 2}"> m</label>` : ''}
       ${gerable(n.num) && etat.config.radio && (!etat.radio || etat.radio.noeudLocal !== n.num) ? '<button id="tester">Tester (traceroute)</button>' : ''}
       <button id="test-portee" title="Écouter ce nœud en direct : qui l’entend, avec quel signal">📶 Test de portée</button>
+      <button id="comparer-noeud" title="Comparer le signal de ce nœud avec celui d’un autre nœud de la carte">🆚 Comparer avec un autre nœud</button>
       ${gerable(n.num) ? '<button id="modifier-reglages" title="Lire et modifier ses réglages à distance ; canaux, redémarrage, firmware… depuis l’éditeur">✏️ Programmer ce nœud</button>' : ''}${etat.admin ? '<button id="ecrire">✉️ Message direct</button><button data-qr-reglages>🔳 QR code des réglages</button>' : ''}
     </div>
     <div id="retour-test" class="vide" hidden></div>
@@ -3254,6 +3278,8 @@ async function ouvrirFiche(num) {
   };
   const btnPortee = $('#test-portee');
   if (btnPortee) btnPortee.onclick = () => testPortee(n.num);
+  const btnComparer = $('#comparer-noeud');
+  if (btnComparer) btnComparer.onclick = () => choisirNoeud(n.num, (autre) => ouvrirComparaison(n.num, autre));
   const btnMod = $('#modifier-reglages');
   if (btnMod) btnMod.onclick = () => editeurReglages(n.num);
   const btnAdm = $('#administrer');
@@ -3289,6 +3315,57 @@ async function ouvrirFiche(num) {
       btnTest.disabled = false;
     }
   };
+}
+
+// ---- Comparer deux nœuds (écran « Signal », inspiré de l'outil tiers Vigito) --------------------
+// SNR/RSSI de chacun, liaison directe mesurée si elle existe, historique récent, et nœuds entendus par un
+// seul des deux (utile pour repérer un trou de couverture propre à l'un d'eux).
+async function ouvrirComparaison(numA, numB) {
+  etat.selection = null;
+  $('#fiche').hidden = false;
+  $('#fiche-contenu').innerHTML = '<div class="vide">Chargement…</div>';
+  let d;
+  try { d = await api(`/api/noeuds/${numA}/comparer/${numB}`); } catch (e) { $('#fiche-contenu').innerHTML = `<div class="vide">${esc(e.message)}</div>`; return; }
+  rendreComparaison(d);
+}
+function rendreComparaison(d) {
+  const { a, b } = d;
+  const nom = (n) => n.nomLong || n.nomCourt || n.id;
+  const grilleSignal = (n) => `<div class="grille">
+    <div class="mesure"><span>Dernier entendu</span><b>${esc(ilYa(n.dernierVu))}</b></div>
+    <div class="mesure"><span>Sauts</span><b>${n.sautsDernier == null ? '–' : n.sautsDernier === 0 ? 'Direct' : n.sautsDernier}</b></div>
+    <div class="mesure"><span>SNR</span><b style="color:${couleurSnr(n.snr)}">${fmt(n.snr, 1, ' dB')}</b></div>
+    <div class="mesure"><span>RSSI</span><b>${fmt(n.rssi, 0, ' dBm')}</b></div>
+  </div>`;
+  const SRC = { rf: '📡 Réception directe (passerelle)', voisinage: '👥 Voisinage déclaré', traceroute: '🧭 Traceroute' };
+  const ligneLiaison = (l, de, vers) => !l ? '' : `<div class="ligne sans-pastille"><span class="point" style="background:${l.suspect ? 'var(--critique)' : couleurSnr(l.snr)}"></span><span class="titre">${esc(nom(de))} → ${esc(nom(vers))}${l.suspect ? ' <b style="color:var(--critique)">⚠ invraisemblable</b>' : ''}<small>${SRC[l.source] || l.source} · SNR ${fmt(l.snr, 1, ' dB')}${l.rssi != null ? ' · RSSI ' + fmt(l.rssi, 0, ' dBm') : ''} · ${ilYa(l.dernierVu)}</small></span></div>`;
+  const liaisonHtml = d.liaison.aEntendB || d.liaison.bEntendA
+    ? ligneLiaison(d.liaison.aEntendB, a, b) + ligneLiaison(d.liaison.bEntendA, b, a)
+    : '<div class="vide">Aucune liaison directe mesurée entre ces deux nœuds pour l’instant.</div>';
+  const histoHtml = (h) => courbe(h, 'snr', 'SNR', ' dB', 1) || '<div class="vide">Pas encore assez de réceptions directes pour tracer une courbe.</div>';
+  const seulHtml = (liste) => liste.length
+    ? liste.map((v) => `<div class="ligne sans-pastille cliquable" data-ouvrir="${v.num}"><span class="titre">${esc(v.nom)}</span></div>`).join('')
+    : '<div class="vide">Aucun.</div>';
+  $('#fiche-contenu').innerHTML = `
+    <h2>Comparer deux nœuds</h2>
+    <div class="ident">${esc(nom(a))} ↔ ${esc(nom(b))}</div>
+    <h4>Dernier signal connu</h4>
+    <div class="grille-2 comparaison-2col"><div><h5>${esc(nom(a))}</h5>${grilleSignal(a)}</div><div><h5>${esc(nom(b))}</h5>${grilleSignal(b)}</div></div>
+    <h4>Liaison directe mesurée</h4>
+    <p class="note">Sens de la flèche : le premier nœud a entendu le second directement (passerelle MQTT, module Voisinage ou traceroute). Rien ne prouve que le sens inverse existe s’il n’apparaît pas.</p>
+    ${liaisonHtml}
+    <h4>Historique récent du signal (réceptions directes)</h4>
+    <div class="grille-2 comparaison-2col"><div><h5>${esc(nom(a))}</h5>${histoHtml(d.historiqueA)}</div><div><h5>${esc(nom(b))}</h5>${histoHtml(d.historiqueB)}</div></div>
+    <h4>Qui entend qui</h4>
+    <div class="grille"><div class="mesure"><span>Entendu par les deux</span><b>${d.communs}</b></div></div>
+    <div class="grille-2 comparaison-2col">
+      <div><h5>${esc(nom(a))}</h5><p class="note">Entendu seulement par ce nœud</p>${seulHtml(d.seulA)}</div>
+      <div><h5>${esc(nom(b))}</h5><p class="note">Entendu seulement par ce nœud</p>${seulHtml(d.seulB)}</div>
+    </div>
+    <p class="note">Nœuds entendus directement depuis ${etat.config.retentionJours} jours ; sans lien mesuré pour l’un ou l’autre, cette comparaison reste vide.</p>
+    <div class="actions-prop"><button data-ouvrir="${a.num}">Fiche ${esc(nom(a))}</button><button data-ouvrir="${b.num}">Fiche ${esc(nom(b))}</button><button id="comparer-autre">🔄 Changer le second nœud</button></div>`;
+  $('#fiche-contenu').querySelectorAll('[data-ouvrir]').forEach((x) => (x.onclick = (ev) => { ev.preventDefault(); ouvrirFiche(Number(x.dataset.ouvrir)); }));
+  $('#comparer-autre').onclick = () => choisirNoeud(a.num, (autre) => ouvrirComparaison(a.num, autre));
 }
 
 // ---- Santé d'un nœud -------------------------------------------------------------

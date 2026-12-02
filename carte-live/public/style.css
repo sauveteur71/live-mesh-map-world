@@ -447,6 +447,8 @@ table.comptes select { padding: 4px 6px; width: auto; }
 .form-gestion label.case { flex-direction: row; align-items: center; gap: 6px; font-size: 12px; }
 .form-gestion input:not([type=checkbox]), .form-gestion select { background: var(--fond); border: 1px solid var(--bord); border-radius: 6px; padding: 5px 7px; color: var(--texte); }
 .grille-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Comparer deux nœuds : deux colonnes sur grand écran, une seule sur téléphone (noms de nœuds et courbes trop à l'étroit en deux colonnes sous 560 px). */
+@media (max-width: 560px) { .comparaison-2col { grid-template-columns: 1fr; } }
 .tache { border: 1px solid var(--bord); border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-size: 12px; }
 .entete-tache { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .entete-tache small { color: var(--tres-doux); flex: 1; }
