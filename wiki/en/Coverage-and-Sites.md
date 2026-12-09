@@ -23,6 +23,16 @@ The radio frequency used for the computations is set with `RADIO_FREQ_MHZ` in th
 - **Measured coverage**: where nodes are actually received from, field surveys.
 - **Neighbouring bubbles**: relays from the maps of neighbouring departments (*Tools › Share*).
 
+## Measured coverage: hexagons and age
+
+Each **hexagon** (≈ 300 m radius) stands for a spot a node was actually received from: a field survey, not a terrain calculation. Three colours, reusing the SNR scale already used elsewhere on the map:
+
+- 🟩 **Good**: direct reception, good signal-to-noise ratio.
+- 🟧 **Weak**: direct reception, marginal signal.
+- 🟥 **Fringe**: only heard through a relay, or barely audible.
+
+The most recent hexagons are shown fully opaque; the older a survey point is, the more it fades out (down to the chosen period's limit: 7/30/90 days). Coverage that fades with no new surveys flags a spot worth re-checking in the field.
+
 In the MeshCore view, computations use the French MeshCore radio setting (869.618 MHz, BW 62.5 kHz, SF8, CR8).
 
 ## Before installing a relay: permissions

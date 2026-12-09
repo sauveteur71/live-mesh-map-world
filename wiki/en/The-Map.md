@@ -53,6 +53,8 @@ Node card, **Neighbours** tab, **How to reach it** section: through which statio
 
 Node card, **Information** tab: **👤 Person in charge**, the person responsible for the node (a map account or a free name, with a contact). Visible to signed-in members only, the contact to managers only; editable by whoever can manage the node. An administrator can at the same time give the account the right to configure this node (it joins their sector). The person in charge is also shown in each team's member list.
 
+**📻 Claim an unclaimed node**: any signed-in member can claim a node that has no person in charge yet, by radio proof. The map shows a one-time code (valid 20 minutes); send that code as a text message **from the node itself**. The map never checks a message's content alone: the packet's real radio sender must match the claimed node, so nobody can take over a node by replaying or spoofing a message. Once confirmed, a **📻 radio proof** badge stays shown next to the person in charge's name.
+
 ## Field mode and app
 *Tools › Field mode*: GPS surveys with radio measurement and photo, even without network. The map installs like an app (“Add to home screen”, HTTPS required).
 

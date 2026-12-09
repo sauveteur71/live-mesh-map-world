@@ -28,3 +28,11 @@ Firmware LoRa setting: the node no longer relays packets that arrived via MQTT. 
 
 ## In the Network panel
 The **Overly chatty nodes** section (Network tab, for managers) gives the live list over 24 h: the node, its role, what it sends too often and the number of packets per day. Clicking a node opens its sheet; the button at the bottom opens the full control, with remote fixing. The list is recomputed every quarter of an hour.
+
+## Contribution score
+Measures, for each node, how many packets from **other nodes** it actually relayed (`relais_num` ≠ sender), and for how many distinct peers. Computed every hour, kept day by day (never purged). Restricted to connected members.
+
+- A small badge appears on every relay node's sheet: "🔁 useful relay · X/day · Y peer(s)" (7-day average).
+- A full ranking is shown in this panel: the relays that actually serve the mesh, not just the ones that talk the loudest.
+- The distinct-peer count is an **approximation** (daily maximum over the window, not a true union): good enough to rank, not for an exact count.
+- Multi-zone (this world edition): the ranking is limited to the nodes in your displayed zone.
