@@ -4048,6 +4048,10 @@ function alertesServices() {
     const a = alertesOff.etat();
     suivre('meteo', !!a.erreur, 60, `Vigilance Météo-France illisible : ${a.erreur} (alertes et diffusions LoRa en attente)`);
   }
+  if (typeof vigilanceIntl !== 'undefined') {
+    const v = vigilanceIntl.etat();
+    suivre('vigilance-intl', !!v.erreur, 60, `Vigilance internationale illisible : ${v.erreur} (alertes et diffusions LoRa en attente)`);
+  }
   if (typeof archivePg !== 'undefined' && archivePg && archivePg.etat) {
     const p = archivePg.etat();
     suivre('postgres', !!(p && p.reglages && p.reglages.actif && p.erreur), 30, `Archive PostgreSQL : ${p && p.erreur}`);
@@ -4073,6 +4077,7 @@ function rafraichirEtat() {
   try { dernieresAlertes = [...dernieresAlertes, ...rivieres.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Rivers]', e.message); } // not yet created at startup
   try { if (!fonctionMasquee('feux')) dernieresAlertes = [...dernieresAlertes, ...feux.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Wildfires]', e.message); } // not yet created at startup
   try { dernieresAlertes = [...dernieresAlertes, ...secteursAlerte.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[Secteurs]', e.message); }
+  try { dernieresAlertes = [...dernieresAlertes, ...vigilanceIntl.alertes()]; } catch (e) { if (!(e instanceof ReferenceError)) journal('[VigilanceIntl]', e.message); } // not yet created at startup
   try {
     if (urgence.actif()) {
       const u = urgence.etat();
@@ -5145,6 +5150,43 @@ app.get('/api/alertes-officielles', (req, res) => res.set('Cache-Control', 'no-s
     return { canauxMc: canauxMc2, canauxMt, pourquoi };
   })() } : {}),
   fonctionsMasquees: [...fonctionsMasquees] }));
+// Vigilance météo internationale (CAP, norme OMM) : source choisie automatiquement selon la zone de la carte —
+// voir src/vigilance-internationale.js. Mêmes canaux d'envoi que les alertes officielles ci-dessus (fonctions
+// envoyer/envoyerMc dupliquées à l'identique), diffusion et réglages indépendants.
+const vigilanceIntl = require('./vigilance-internationale').creerVigilanceInternationale({
+  config, journal, diffuser,
+  envoyerMc: async (nomCanal, texte) => {
+    if (!config.meshcore.actif) throw new Error('MeshCore désactivé');
+    const sans = (t) => String(t || '').toLowerCase().replace(/^#/, '');
+    const c = companion.canaux().find((x) => sans(x.nom) === sans(nomCanal));
+    if (!c) throw new Error(`canal « ${nomCanal} » absent du compagnon`);
+    let b = Buffer.from(texte, 'utf8');
+    if (b.length > 130) texte = b.subarray(0, 127).toString('utf8').replace(/\uFFFD+$/, '') + '…';
+    await companion.envoyerCanal(c.index, texte);
+    const e = companion.etat();
+    reseauMc.noterMessage({ sens: 'envoye', genre: 'canal', canal: c.nom, indexCanal: c.index, de: e.cle, nomDe: e.nom, texte, statut: 'envoye', auteur: 'alertes', region: e.zoneDefaut == null ? null : e.zoneDefaut || '-' });
+    diffuser({ genre: 'mc-message', confirmation: true });
+  },
+  envoyer: async (nomCanal, texte) => {
+    const i = sourceRadio.infos();
+    if (!i.connecte) throw new Error('module radio non connecté');
+    const c = (i.canaux || []).find((x) => String(x.nom).toLowerCase() === String(nomCanal).toLowerCase());
+    if (!c) throw new Error(`canal « ${nomCanal} » absent du module`);
+    let b = Buffer.from(texte, 'utf8');
+    if (b.length > 200) { b = b.subarray(0, 197); texte = b.toString('utf8').replace(/\uFFFD+$/, '') + '…'; }
+    return administration.envoyerTexte({ texte, canal: c.index }, 'alertes');
+  },
+});
+app.get('/api/vigilance-internationale', (req, res) => res.set('Cache-Control', 'no-store').json({ ...vigilanceIntl.etat(), ...(estGestion(req) ? { canauxMc: config.meshcore.actif ? companion.canaux().map((c) => c.nom) : [] } : {}) }));
+app.post('/api/vigilance-internationale/reglages', (req, res) => {
+  if (!estGestion(req)) return res.status(401).json({ erreur: 'Connexion admin requise' });
+  const c = utilisateur(req);
+  try {
+    const r = vigilanceIntl.regler(req.body || {});
+    audit.noter(nomCompte(c), req.ip, 'Vigilance internationale : réglages', r.diffuser ? 'diffusion activée' : 'diffusion désactivée', true);
+    res.json(r);
+  } catch (e) { res.status(400).json({ erreur: e.message }); }
+});
 // ---- Feux actifs vus par satellite (NASA FIRMS) : couche de la carte, alertes sur la zone, envoi radio à la demande ----
 const feux = require('./feux').creerFeux({ config, journal, diffuser });
 // Couche APRS (dont LoRa APRS 433,775 MHz) : lecture seule sur APRS-IS, zone département + voisins (APRS_IS=oui)

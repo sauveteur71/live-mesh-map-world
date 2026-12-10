@@ -9102,11 +9102,33 @@ function dessinerDfci() {
 
 // ---- Alertes officielles : vigilance Météo-France, Vigipirate, FR-Alert relayées --------------------------
 const ao = { info: null };
+const vi = { info: null }; // vigilance internationale (CAP, hors France)
 async function chargerAlertesOff() {
   try { ao.info = await api('/api/alertes-officielles'); } catch { return; }
+  try { vi.info = await api('/api/vigilance-internationale'); } catch { /* pas grave : section masquée si absente */ }
   majChipAlertes();
   const f = $('#fiche-contenu');
   if (f && !$('#fiche').hidden && f.querySelector('.alertes-off') && !f.contains(document.activeElement)) (etat.membre && !masquee('signalements') ? ficheSignalements() : ficheAlertesOff());
+}
+const ICONES_VI = { mineure: '🟡', moderee: '🟠', severe: '🔴', extreme: '🟣' };
+function blocVigilanceIntl() {
+  const r = vi.info;
+  if (!r) return '';
+  const rg = r.reglages || {};
+  const src = r.source;
+  return `<h4>🌍 Vigilance internationale (CAP)${src ? ` · ${esc(src.countryName)}` : ''}</h4>
+    ${src ? `<p class="note">Source : <span translate="no">${esc(src.countryName)}</span>${src.metLink ? ` (<a href="${esc(src.metLink)}" target="_blank" rel="noopener">site</a>)` : ''}${src.estimee ? ` — estimée par proximité (${src.distanceKm} km du centre de la carte)` : ''}${r.maj ? ', lu ' + ilYa(r.maj) : ''}.</p>` : ''}
+    ${(r.alertes || []).length ? r.alertes.map((a) => `<div class="vig-ligne vig-${a.severite === 'extreme' || a.severite === 'severe' ? 'rouge' : a.severite === 'moderee' ? 'orange' : 'jaune'}${a.envoi ? ' deja-envoye' : ''}"><b>${ICONES_VI[a.severite]} ${esc(a.evenement)}</b>${a.zone ? ' · ' + esc(a.zone) : ''}${dejaEnvoye(a.envoi)}</div>`).join('') : `<p class="note">${r.erreur ? '⚠ Vigilance internationale indisponible : ' + esc(r.erreur) : 'Aucune vigilance en cours.'}</p>`}
+    <p class="note">Norme CAP (Common Alerting Protocol), registre de l'Organisation Météorologique Mondiale : couverture et fraîcheur variables selon le pays, pas d'équivalent au service garanti par Météo-France.</p>
+    ${etat.admin ? `<details class="ao-reglages"><summary>Réglages de diffusion internationale (administrateur)</summary><div class="parametres compact">
+      <label class="case ligne-entiere"><input type="checkbox" id="vi-diffuser" ${rg.diffuser ? 'checked' : ''}> <b>Diffusion automatique activée</b> : les nouvelles vigilances partent en LoRa (décoché : rien n'est envoyé automatiquement)</label>
+      <label>À partir de <select id="vi-niveau">${['mineure', 'moderee', 'severe', 'extreme'].map((c) => `<option value="${c}" ${rg.niveauMin === c ? 'selected' : ''}>${ICONES_VI[c]} ${c}</option>`).join('')}</select></label>
+      <label>Canaux Meshtastic (noms, séparés par des virgules) <input id="vi-canaux" value="${esc((rg.canaux || []).join(', '))}"></label>
+      <label>Canal MeshCore (vide = aucun) ${(r.canauxMc || []).length ? `<select id="vi-canal-mc"><option value="">— aucun —</option>${r.canauxMc.map((c) => `<option ${rg.canalMc === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : `<input id="vi-canal-mc" value="${esc(rg.canalMc || '')}" placeholder="ex. #alerte">`}</label>
+      <label>Pays forcé (code à 2 lettres, ex. us, de — vide = automatique) <input id="vi-pays" maxlength="2" value="${esc(rg.pays || '')}" placeholder="auto"></label>
+    </div><div class="actions-prop"><button type="button" class="mini principal" id="vi-reglages-ok">Enregistrer</button></div>
+    <p class="note">Le pays est déterminé automatiquement depuis la zone de la carte (département français, ou zone « sur mesure » US/CA/AU) ; ailleurs, c'est une estimation par proximité — à corriger ici si besoin.</p></details>` : ''}
+    <p class="erreur" id="vi-retour"></p>`;
 }
 const ICONES_VIG = { jaune: '🟡', orange: '🟠', rouge: '🔴' };
 // Fonctions masquées par l'administrateur (Réglages › Fonctions affichées, ou FONCTIONS_MASQUEES dans le .env)
@@ -9166,6 +9188,7 @@ function blocAlertesOff() {
       <small class="note">puis le bouton 📡 de la vigilance ou du foyer voulu.</small></div>` : (meteo.length || feuxZone.length) && etat.gestion && r.envoi && (r.envoi.pourquoi || []).length ? `<div class="ao-envoi note">📡 <b>Envoi par radio indisponible</b> : ${r.envoi.pourquoi.map(esc).join(' ; ')}. Reliez un module (Outils › 🔌 Connecter un module) : le bouton 📡 Envoyer réapparaît à côté de chaque vigilance.</div>` : ''}
     ${meteo.length ? meteo.map((a) => `<div class="vig-ligne vig-${a.couleur}${a.envoi ? ' deja-envoye' : ''}">${etat.gestion && r.envoi && (r.envoi.canauxMc.length || r.envoi.canauxMt.length) ? `<button type="button" class="mini ao-env-btn" data-ao-env="${esc(a.dep)}|${esc(a.phenomene)}" title="Envoyer maintenant cette vigilance sur les canaux choisis">${a.envoi ? '📡 Renvoyer' : '📡 Envoyer'}</button>` : ''}<b>${ICONES_VIG[a.couleur]} Vigilance ${a.couleur} ${esc(a.phenomene)}</b> · ${esc(a.depNom)}<small>${a.debut ? 'du ' + h(a.debut) : ''}${a.fin ? ' au ' + h(a.fin) : ''}</small>${dejaEnvoye(a.envoi)}</div>`).join('') : `<p class="note">${r.erreur ? '⚠ Vigilance indisponible : ' + esc(r.erreur) : 'Aucune vigilance en cours.'}</p>`}
     <p class="note">Source : Météo-France, par le flux public MeteoAlarm (mis à jour toutes les 10 min${r.maj ? ', lu ' + ilYa(r.maj) : ''}).</p>
+    ${blocVigilanceIntl()}
     ${masquee('feux') ? '' : `<h4>🔥 Feux actifs (satellite)</h4>
     ${feuxZone.length ? feuxZone.map((a) => `<div class="vig-ligne vig-${a.niveau === 'critique' ? 'rouge' : 'orange'}${(r.envoisFeux || {})[a.cle] ? ' deja-envoye' : ''}">${etat.gestion && r.envoi && (r.envoi.canauxMc.length || r.envoi.canauxMt.length) ? `<button type="button" class="mini ao-env-btn" data-feu-env="${esc(a.cle)}" title="Envoyer maintenant ce foyer sur les canaux choisis">${(r.envoisFeux || {})[a.cle] ? '📡 Renvoyer' : '📡 Envoyer'}</button>` : ''}<a href="#" data-feu-voir="${a.lat},${a.lon}">${esc(a.message)}</a>${dejaEnvoye((r.envoisFeux || {})[a.cle])}</div>`).join('') : '<p class="note">Aucun foyer détecté dans la zone de la carte ces 12 dernières heures.</p>'}
     <p class="note">Source : NASA FIRMS (satellites VIIRS et MODIS), lu toutes les 30 min, et Meteosat toutes les 15 min si un compte LSA SAF est renseigné (voir le Diagnostic). Un foyer satellite n’est pas une alerte officielle : 1 à 3 h de retard, fausses détections possibles (brûlage agricole, torchère, toiture chaude). Couche « Feux actifs » dans Couches.</p>`}
@@ -9240,6 +9263,7 @@ function brancherAlertesOff() {
   }; }
   document.querySelectorAll('[data-ao-fin]').forEach((b) => (b.onclick = async () => { try { await postJson(`/api/fr-alert/${b.dataset.aoFin}/fin`, {}); await chargerAlertesOff(); ficheSignalements(); } catch (e) { ret(e.message); } }));
   { const b = $('#ao-reglages-ok'); if (b) b.onclick = async () => { try { await postJson('/api/alertes-officielles/reglages', { diffuser: $('#ao-diffuser').checked, niveauMin: $('#ao-niveau').value, canaux: $('#ao-canaux').value.split(',').map((x) => x.trim()).filter(Boolean), departements: [...[...document.querySelectorAll('[data-ao-dep]')].filter((x) => x.checked).map((x) => x.dataset.aoDep), ...$('#ao-deps-autres').value.split(/[,; ]+/).map((x) => x.trim()).filter(Boolean)], canalMc: $('#ao-canal-mc').value }); await chargerAlertesOff(); ficheSignalements('✔ Réglages des alertes enregistrés.'); } catch (e) { ret(e.message); } }; }
+  { const b = $('#vi-reglages-ok'); if (b) b.onclick = async () => { try { await postJson('/api/vigilance-internationale/reglages', { diffuser: $('#vi-diffuser').checked, niveauMin: $('#vi-niveau').value, canaux: $('#vi-canaux').value.split(',').map((x) => x.trim()).filter(Boolean), canalMc: $('#vi-canal-mc').value, pays: $('#vi-pays').value }); await chargerAlertesOff(); ficheSignalements('✔ Réglages de la vigilance internationale enregistrés.'); } catch (e) { const z = $('#vi-retour'); if (z) z.textContent = e.message; } }; }
 }
 setTimeout(chargerAlertesOff, 2500);
 setInterval(chargerAlertesOff, 5 * 60000);
