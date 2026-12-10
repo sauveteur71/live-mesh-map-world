@@ -1088,7 +1088,7 @@ function rendreReseau() {
   $('#resume-alertes').textContent = resumeAlertes(a);
   const tagR = (x) => deux ? `<span class="tag-reseau ${x.reseau}">${x.reseau === 'mc' ? 'MC' : 'MT'}</span>` : '';
   $('#alertes').innerHTML = a.length
-    ? a.map((x) => `<div class="alerte ${x.niveau}" ${x.type === 'feu' ? `data-feu-voir="${x.lat},${x.lon}"` : x.reseau === 'mc' ? `data-mc-alerte="${esc(x.noeud || '')}"` : `data-num="${x.num}"`}>${tagR(x)}${esc(x.message)}<small>${x.niveau === 'critique' ? 'Critique' : 'Attention'} · depuis ${ilYa(x.depuis).replace('il y a ', '')}</small>${etat.gestion && x.cle ? `<span class="alerte-acquit" onclick="event.stopPropagation()"><button type="button" class="mini" data-acquit-menu="${esc(x.cle)}|${x.depuis || ''}" title="Acquitter : masquer cette alerte pour tout le monde (expire ou « toujours »)">✓</button></span>` : ''}</div>`).join('')
+    ? a.map((x) => `<div class="alerte ${x.niveau}" ${x.type === 'feu' ? `data-feu-voir="${x.lat},${x.lon}"` : x.reseau === 'mc' ? `data-mc-alerte="${esc(x.noeud || '')}"` : `data-num="${x.num}"`}>${tagR(x)}${esc(x.message)}<small>${x.niveau === 'critique' ? 'Critique' : 'Attention'} · depuis ${ilYa(x.depuis).replace('il y a ', '')}</small>${etat.gestion && x.cle ? `<span class="alerte-acquit"><button type="button" class="mini" data-acquit-menu="${esc(x.cle)}|${x.depuis || ''}" title="Acquitter : masquer cette alerte pour tout le monde (expire ou « toujours »)">✓</button></span>` : ''}</div>`).join('')
     : '<div class="vide">Aucune alerte, le réseau est en bonne santé.</div>';
   const za = $('#alertes');
   if (!za.dataset.brancheMc) { za.dataset.brancheMc = '1'; za.addEventListener('click', (e) => {
@@ -1134,9 +1134,10 @@ function rendreReseau() {
 // ouvert en place du bouton ✓, pas de fenêtre à part : ce panneau reste compact.
 function ouvrirMenuAcquit(bouton) {
   const [cle, depuis] = bouton.dataset.acquitMenu.split('|');
-  bouton.parentElement.innerHTML = [[1, '1 h'], [6, '6 h'], [24, '24 h'], ['', 'Toujours']]
+  bouton.parentElement.innerHTML = `<small class="acquit-label" title="Masque cette alerte pour tout le monde pendant la durée choisie ; elle réapparaît si le problème persiste ensuite. « Toujours » = masquée jusqu'au prochain nouvel épisode.">Masquer pendant :</small> `
+    + [[1, '1 h'], [6, '6 h'], [24, '24 h'], ['', 'Toujours']]
     .map(([h, lib]) => `<button type="button" class="mini" data-acquit="${esc(cle)}|${depuis}|${h}">${lib}</button>`).join('')
-    + ` <button type="button" class="mini" data-acquit-annule="1">✕</button>`;
+    + ` <button type="button" class="mini" data-acquit-annule="1" title="Annuler, laisser l'alerte visible">✕</button>`;
 }
 async function acquitterAlerte(bouton) {
   const [cle, depuis, duree] = bouton.dataset.acquit.split('|');
