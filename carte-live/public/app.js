@@ -1088,10 +1088,17 @@ function rendreReseau() {
   $('#resume-alertes').textContent = resumeAlertes(a);
   const tagR = (x) => deux ? `<span class="tag-reseau ${x.reseau}">${x.reseau === 'mc' ? 'MC' : 'MT'}</span>` : '';
   $('#alertes').innerHTML = a.length
-    ? a.map((x) => `<div class="alerte ${x.niveau}" ${x.type === 'feu' ? `data-feu-voir="${x.lat},${x.lon}"` : x.reseau === 'mc' ? `data-mc-alerte="${esc(x.noeud || '')}"` : `data-num="${x.num}"`}>${tagR(x)}${esc(x.message)}<small>${x.niveau === 'critique' ? 'Critique' : 'Attention'} · depuis ${ilYa(x.depuis).replace('il y a ', '')}</small></div>`).join('')
+    ? a.map((x) => `<div class="alerte ${x.niveau}" ${x.type === 'feu' ? `data-feu-voir="${x.lat},${x.lon}"` : x.reseau === 'mc' ? `data-mc-alerte="${esc(x.noeud || '')}"` : `data-num="${x.num}"`}>${tagR(x)}${esc(x.message)}<small>${x.niveau === 'critique' ? 'Critique' : 'Attention'} · depuis ${ilYa(x.depuis).replace('il y a ', '')}</small>${etat.gestion && x.cle ? `<span class="alerte-acquit" onclick="event.stopPropagation()"><button type="button" class="mini" data-acquit-menu="${esc(x.cle)}|${x.depuis || ''}" title="Acquitter : masquer cette alerte pour tout le monde (expire ou « toujours »)">✓</button></span>` : ''}</div>`).join('')
     : '<div class="vide">Aucune alerte, le réseau est en bonne santé.</div>';
   const za = $('#alertes');
-  if (!za.dataset.brancheMc) { za.dataset.brancheMc = '1'; za.addEventListener('click', (e) => { const el = e.target.closest('[data-mc-alerte]'); if (el && el.dataset.mcAlerte && typeof mcOuvrirFiche === 'function') mcOuvrirFiche(el.dataset.mcAlerte); }); }
+  if (!za.dataset.brancheMc) { za.dataset.brancheMc = '1'; za.addEventListener('click', (e) => {
+    const bm = e.target.closest('[data-acquit-menu]');
+    if (bm) { e.stopPropagation(); ouvrirMenuAcquit(bm); return; }
+    const ba = e.target.closest('[data-acquit]');
+    if (ba) { e.stopPropagation(); acquitterAlerte(ba); return; }
+    if (e.target.closest('[data-acquit-annule]')) { e.stopPropagation(); rendreReseau(); return; }
+    const el = e.target.closest('[data-mc-alerte]'); if (el && el.dataset.mcAlerte && typeof mcOuvrirFiche === 'function') mcOuvrirFiche(el.dataset.mcAlerte);
+  }); }
 
   const tous = [...etat.noeuds.values()].filter(dansZone);
   const passerelles = tous.filter((n) => n.passerelle).sort((x, y) => (y.dernierVuPasserelle || 0) - (x.dernierVuPasserelle || 0));
@@ -1121,6 +1128,24 @@ function rendreReseau() {
     ? Object.entries(parPort).sort((x, y) => y[1] - x[1]).map(([p, nb]) =>
         `<div class="barre-port"><span>${esc(portInfo(p).nom)}</span><div class="piste"><i style="width:${(nb / max) * 100}%;background:${portInfo(p).couleur}"></i></div><span class="nb">${nb}</span></div>`).join('')
     : '<div class="vide">Pas encore de trafic.</div>';
+}
+// Acquittement d'une alerte du tableau de bord (panneau Réseau) : masque l'alerte pour tout le monde, pour une
+// durée choisie ou « toujours » (jusqu'au prochain épisode — voir acquittements.js côté serveur). Petit menu
+// ouvert en place du bouton ✓, pas de fenêtre à part : ce panneau reste compact.
+function ouvrirMenuAcquit(bouton) {
+  const [cle, depuis] = bouton.dataset.acquitMenu.split('|');
+  bouton.parentElement.innerHTML = [[1, '1 h'], [6, '6 h'], [24, '24 h'], ['', 'Toujours']]
+    .map(([h, lib]) => `<button type="button" class="mini" data-acquit="${esc(cle)}|${depuis}|${h}">${lib}</button>`).join('')
+    + ` <button type="button" class="mini" data-acquit-annule="1">✕</button>`;
+}
+async function acquitterAlerte(bouton) {
+  const [cle, depuis, duree] = bouton.dataset.acquit.split('|');
+  const ligne = bouton.closest('.alerte');
+  try {
+    await postJson('/api/alertes/acquitter', { cle, depuis: depuis ? Number(depuis) : null, duree: duree === '' ? null : Number(duree) });
+    annonce(duree === '' ? '✔ Alerte acquittée (toujours, jusqu’au prochain épisode)' : `✔ Alerte acquittée pour ${duree} h`, 'info');
+    if (ligne) ligne.remove(); // retrait immédiat ; confirmé par le serveur au prochain rafraîchissement (30 s au plus)
+  } catch (e) { annonce('⚠ ' + e.message, 'erreur'); }
 }
 
 function jauge(v, seuilA, seuilC, inverse) {
@@ -8162,9 +8187,9 @@ function blocUsbNavigateur() {
     ${!https ? '<p class="note">USB et Bluetooth demandent la carte en <b>HTTPS</b> (adresse en …ts.net) et Chrome ou Edge.</p>'
       : m.etat === 'relie' || m.etat === 'connexion' || m.etat === 'reconnexion' ? '<div class="actions-prop"><button data-usb="stop">Débrancher</button></div>'
       : `<div class="actions-prop"><button data-usb="usb" class="principal-usb">🔌 Brancher en USB</button><button data-usb="ble">📶 Bluetooth</button></div>`}
-    ${https && 'serial' in navigator ? `<label class="usb-auto"><input type="checkbox" data-usb-auto ${usbAuto.actif ? 'checked' : ''}> 🔁 Relier tout seul les modules USB de ce PC
+    ${https && 'serial' in navigator ? `<label class="usb-auto"><input type="checkbox" data-usb-auto ${usbAuto.actif ? 'checked' : ''}> 🔁 Relier tout seul les modules USB de ce PC (relais fixe, sans personne devant l’écran)
       <select data-usb-auto-role title="Rôle d’un module relié tout seul"><option value="principal" ${usbAuto.role === 'principal' ? 'selected' : ''}>comme module principal</option><option value="ecoute" ${usbAuto.role === 'ecoute' ? 'selected' : ''}>👂 en écoute, en plus</option></select></label>
-      <small class="note">Autorisez un module une fois avec « Brancher en USB » : ensuite, il suffit de le brancher, Meshtastic ou MeshCore est reconnu tout seul. Débranché, il est libéré ; le suivant branché le remplace.</small>` : ''}
+      <small class="note">Désactivé par défaut : brancher un module ne déclenche rien tant que ce n’est pas coché, « Brancher en USB » ci-dessus reste le geste normal. Une fois activé et un module autorisé avec « Brancher en USB », il suffit ensuite de le brancher pour qu’il soit repris tout seul (avec un court compte à rebours annulable). Débranché, il est libéré ; le suivant branché le remplace.</small>` : ''}
   </div>`;
 }
 function brancherBoutonsUsb(zone) {
@@ -8275,6 +8300,7 @@ async function brancherUsb(portDonne) {
     await new Promise((r) => setTimeout(r, 1500));
     moduleNav.ws = await ouvrirWsModule(nom, 'USB' + (info.usbVendorId ? ' ' + info.usbVendorId.toString(16) + ':' + (info.usbProductId || 0).toString(16) : ''), (octets) => ecrivain.write(octets).catch(() => {}));
     moduleNav.nom = 'Module USB de ce PC';
+    usbMemoriserConnu(port); // relié (à la main ou tout seul) : la prochaine fois, le compte à rebours automatique sera plus court
     if (!portDonne) annonce('🔌 Module USB relié à la carte : gardez cet onglet ouvert', 'ok');
     moduleNav.hote = 'agent-' + nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
     majModuleNav('relie');
@@ -8390,10 +8416,59 @@ async function debrancherModuleNav(raison, auto = false) {
 // chargement de la page et dès qu'on le branche. Meshtastic ou MeshCore est reconnu et le module prend la place de son
 // réseau ; débranché, il est libéré, et le suivant branché le remplace. Un seul onglet s'en charge (verrou du navigateur),
 // pour ne pas se disputer le port.
-const CLE_USB_AUTO = 'carte_live_usb_auto', CLE_USB_AUTO_ROLE = 'carte_live_usb_auto_role';
-const usbAuto = { actif: lireLs(CLE_USB_AUTO, true) !== false, role: lireLs(CLE_USB_AUTO_ROLE, 'principal') === 'ecoute' ? 'ecoute' : 'principal', meneur: false, file: Promise.resolve() };
+// Réglage à part (opt-in, décoché par défaut) : brancher un module ne fait rien tout seul tant qu'on ne l'a
+// pas explicitement activé ici — « Brancher en USB » reste le geste normal. Utile surtout pour un module
+// fixe sans personne devant l'écran (relais branché en permanence sur le serveur) qui doit reprendre la
+// liaison tout seul après un redémarrage ; pas pour un PC où des modules passent pour d'autres usages
+// (les flasher avec un autre outil, par exemple), où brancher un module ne doit rien déclencher par défaut.
+const CLE_USB_AUTO = 'carte_live_usb_auto', CLE_USB_AUTO_ROLE = 'carte_live_usb_auto_role', CLE_USB_CONNUS = 'carte_live_usb_connus';
+const usbAuto = { actif: lireLs(CLE_USB_AUTO, false) === true, role: lireLs(CLE_USB_AUTO_ROLE, 'principal') === 'ecoute' ? 'ecoute' : 'principal', meneur: false, file: Promise.resolve() };
+const usbAutoIgnores = new Set(); // empreintes refusées cette session (on ne redemande pas en boucle)
 const portPrisParLaPage = (port) => moduleNav.port === port || (typeof mc !== 'undefined' && mc.nav && mc.nav.port === port);
 const usbAutoPossible = () => usbAuto.actif && usbAuto.meneur && 'serial' in navigator && window.isSecureContext && !!etat.admin && !etat.consultation && !etat.demo;
+// Empreinte USB = puce (fabricant + modèle), PAS un numéro de série par appareil : Web Serial ne l'expose pas.
+// Un module déjà connu n'est donc connu que par sa puce (CP210x/CH340/etc.), jamais le module physique précis.
+const usbEmpreinte = (port) => { const i = port.getInfo ? port.getInfo() : {}; return i.usbVendorId != null ? `${i.usbVendorId}:${i.usbProductId}` : null; };
+function usbMemoriserConnu(port) {
+  const e = usbEmpreinte(port); if (!e) return;
+  const connus = lireLs(CLE_USB_CONNUS, []);
+  if (!connus.includes(e)) { connus.push(e); ecrireLs(CLE_USB_CONNUS, connus.slice(-20)); }
+}
+const usbDejaConnu = (port) => { const e = usbEmpreinte(port); return !!e && lireLs(CLE_USB_CONNUS, []).includes(e); };
+// Confirmation avant de relier un module tout seul : compte à rebours annulable, plus court pour une puce déjà
+// connue (3 s) que pour une jamais vue (6 s) — jamais instantané, pour laisser le temps de l'annuler quand on a
+// branché le module pour un autre usage (le flasher avec un autre outil, par exemple).
+function usbConfirmerConnexion(dejaConnu) {
+  return new Promise((resoudre) => {
+    let z = document.getElementById('annonces');
+    if (!z) { z = document.createElement('div'); z.id = 'annonces'; z.setAttribute('aria-live', 'polite'); document.body.appendChild(z); }
+    const d = document.createElement('div');
+    d.className = 'annonce info';
+    let reste = dejaConnu ? 3 : 6;
+    const rendre = () => {
+      d.innerHTML = `🔌 ${dejaConnu ? 'Module USB déjà connu' : 'Nouveau module USB'} détecté sur ce PC. Connexion automatique dans ${reste} s…
+        <div class="actions-prop">
+          <button type="button" class="mini principal" data-usb-conf="go">Relier maintenant</button>
+          <button type="button" class="mini" data-usb-conf="non">Laisser ce module tranquille</button>
+          <button type="button" class="mini" data-usb-conf="off">🔁 Désactiver la connexion automatique</button>
+        </div>`;
+    };
+    rendre();
+    const finir = (r) => { clearInterval(t); d.remove(); resoudre(r); };
+    const t = setInterval(() => { reste--; if (reste <= 0) { finir(true); return; } rendre(); }, 1000);
+    d.onclick = (ev) => {
+      const b = ev.target.closest('[data-usb-conf]'); if (!b) return;
+      if (b.dataset.usbConf === 'go') finir(true);
+      else if (b.dataset.usbConf === 'non') finir(false);
+      else if (b.dataset.usbConf === 'off') {
+        usbAuto.actif = false; ecrireLs(CLE_USB_AUTO, false);
+        annonce('🔁 Connexion automatique désactivée : branchez le module avec « Brancher en USB » quand vous en avez besoin', 'ok');
+        finir(false);
+      }
+    };
+    z.appendChild(d);
+  });
+}
 function relierUsbAuto(port) {
   usbAuto.file = usbAuto.file.then(() => relierUsbAutoUn(port)).catch(() => {});
   return usbAuto.file;
@@ -8403,6 +8478,16 @@ async function relierUsbAutoUn(port) {
   await new Promise((r) => setTimeout(r, 1200)); // le module démarre juste après le branchement
   if (!usbAutoPossible() || portPrisParLaPage(port) || port.readable) return;
   try { if (!(await navigator.serial.getPorts()).includes(port)) return; } catch { return; } // débranché entre-temps
+  // On confirme toujours avant d'ouvrir le port, qui le verrouillerait déjà pendant la reconnaissance — un
+  // module déjà connu de cette carte sur ce PC obtient juste un compte à rebours plus court (voir
+  // usbConfirmerConnexion), jamais une prise de port sans confirmation possible.
+  {
+    const empreinte = usbEmpreinte(port);
+    if (empreinte && usbAutoIgnores.has(empreinte)) return; // déjà refusé cette session, on ne redemande pas
+    const continuer = await usbConfirmerConnexion(usbDejaConnu(port));
+    if (!usbAutoPossible() || portPrisParLaPage(port) || port.readable) return; // débranché ou repris entre-temps
+    if (!continuer) { if (empreinte) usbAutoIgnores.add(empreinte); return; }
+  }
   let r;
   try { r = await reconnaitreUsb(port); } catch (e) {
     // Port déjà pris par une autre appli (Meshtastic, MeshCore, agent, autre navigateur) : on le laisse sans rien dire
@@ -8410,6 +8495,7 @@ async function relierUsbAutoUn(port) {
     return;
   }
   if (!r.type) { annonce('🔌 Module USB branché, mais il ne répond ni comme Meshtastic ni comme companion MeshCore (firmware répéteur, room server ou « companion BLE » ?)', 'erreur'); return; }
+  usbMemoriserConnu(port);
   const role = usbAuto.role, enEcoute = role === 'ecoute' ? ' (en écoute)' : '';
   if (r.type === 'meshcore') {
     if (!mcActif()) { annonce('🔌 Companion MeshCore branché, mais MeshCore n’est pas activé dans cette carte', 'erreur'); return; }
