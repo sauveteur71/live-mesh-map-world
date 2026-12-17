@@ -607,6 +607,9 @@
       <div class="champs"><label>Début <input id="g-debut" type="datetime-local" value="${versChamp(ev.debut)}"></label><label>Fin <input id="g-fin" type="datetime-local" value="${versChamp(ev.fin)}"></label></div>
       <div class="champs"><label>Public attendu <input id="g-public" type="number" min="0" inputmode="numeric" value="${ev.publicAttendu ?? ''}"></label>
         <label>Catégorie du dispositif <select id="g-categorie">${options(Object.fromEntries(Object.entries(E.listes.categories).map(([k, c]) => [k, `${c.nom} (${c.min === c.max ? c.min : c.max == null ? 'plus de ' + (c.min - 1) : c.min + ' à ' + c.max} secouristes)`])), ev.categorie, '— non précisée —')}</select></label></div>` : ''}
+      ${E.genre === 'pcs' ? `<div class="champs"><label class="large">Lieu du plan d’urgence local <input id="g-lieu-admin" maxlength="16" placeholder="Cherchez-le dans Couverture › Plan, puis collez son identifiant ici" value="${esc(E.lieuAdminId || '')}"></label>
+        <button type="button" id="g-lieu-admin-etude" ${E.lieuAdminId ? '' : 'disabled'}>📡 Étudier la couverture radio</button></div>
+      <p class="note">Ouvre, dans un nouvel onglet, l’étude de couverture par lieu de la carte générale (contour, relief, sites de relais proposés). Cet espace reste cloisonné : rien n’y est partagé en retour, c’est juste un lien pratique vers un outil de la carte.</p>` : ''}
       <div class="champs"><label>Conservation de la main courante (jours) <input id="g-conservation" type="number" min="7" max="3650" value="${E.conservationJours}"></label></div>
       <div class="champs"><button id="g-centre">🗺 Ouvrir la carte sur la vue actuelle</button><button class="principal" id="g-ok">Enregistrer</button><span id="g-retour" class="erreur"></span></div>
 
@@ -677,9 +680,11 @@
     const date = (s) => ($(s) && $(s).value ? new Date($(s).value).getTime() : null);
     $('#g-ok').onclick = async () => {
       const corps = { nom: $('#g-nom').value, conservationJours: $('#g-conservation').value, ...(centre ? { centre } : {}),
-        ...(E.genre === 'dps' ? { lieu: $('#g-lieu').value, debut: date('#g-debut'), fin: date('#g-fin'), publicAttendu: $('#g-public').value, categorie: $('#g-categorie').value || null } : {}) };
+        ...(E.genre === 'dps' ? { lieu: $('#g-lieu').value, debut: date('#g-debut'), fin: date('#g-fin'), publicAttendu: $('#g-public').value, categorie: $('#g-categorie').value || null } : {}),
+        ...(E.genre === 'pcs' ? { lieuAdminId: $('#g-lieu-admin').value } : {}) };
       if (await agir(() => api(base + '/reglages', { method: 'PUT', body: corps }), $('#g-retour'))) { $('#titre').textContent = E.nom; document.title = E.nom; }
     };
+    { const gl = $('#g-lieu-admin'), gle = $('#g-lieu-admin-etude'); if (gl && gle) { gl.oninput = () => { gle.disabled = !gl.value.trim(); }; gle.onclick = () => { if (gl.value.trim()) window.open(`/?etude-lieu=${encodeURIComponent(gl.value.trim())}`, '_blank', 'noopener'); }; } }
     $('#g-options-ok').onclick = async () => {
       const corps = { options: Object.fromEntries([...vG.querySelectorAll('.g-option')].map((x) => [x.value, x.checked])), macros: $('#g-macros').value.split('\n'), courriels: $('#g-courriels').value };
       if (await agir(() => api(base + '/reglages', { method: 'PUT', body: corps }), $('#g-options-retour'))) location.reload(); // les formulaires dépendent des options

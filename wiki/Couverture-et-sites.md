@@ -68,6 +68,18 @@ La carte donne, pour la seule zone :
 
 Les critères sont ceux du plan du département : objectif, nombre de sites, accès (modifiable dans le résultat : voiture, 4×4, à pied, tous), réseau actuel, sites réalistes. Les points hauts candidats sont ceux de la zone et des 10 km autour. La zone doit rester dans le relief chargé (le département et ses abords). Les zones sont gardées dans ce navigateur (*Zones enregistrées…*), et le GPX des sites se télécharge.
 
+## Étude de couverture par lieu
+Dans *Couverture › Plan*, **🏘️ Étude de couverture par lieu** sert à préparer le volet radio d'un plan d'urgence local (équivalent du PCS français, selon le pays) : plutôt que de dessiner la zone à la main, on cherche directement le lieu (commune, ville, village, municipalité…), et c'est son contour administratif qui est étudié.
+
+1. Tapez le nom du lieu dans le champ de recherche (ex. « Saint-Vincent », « Springfield »…) ; choisissez-le dans la liste.
+2. Le contour du lieu (OpenStreetMap, via Nominatim — précision variable selon les pays, parfois absente pour un petit lieu) se trace sur la carte, et la même étude que pour une zone dessinée à la main se lance dessus (mêmes critères : objectif, accès, réseau actuel, sites réalistes — réglables juste au-dessus).
+3. Chaque site proposé reçoit un rôle indicatif, selon sa position par rapport au centre du lieu et son altitude : **🏘️ Hub centre** (proche du centre), **🏔️ Relais plateau** (nettement plus haut), **🌳 Relais vallée** (le reste). À vérifier sur le terrain : c'est une indication, pas un classement figé.
+4. Comme pour une zone dessinée, le résultat donne la part déjà couverte, les sites à ajouter avec leur gain de surface, d'éventuels autres emplacements proches, et le GPX à télécharger. Le bouton **📄 Exporter en dossier (PDF)** télécharge un dossier prêt à imprimer : lieu et contexte, taux de couverture avec carte, sites proposés (rôle, altitude, coordonnées), un **budget prévisionnel** chiffré pour les relais (prix indicatifs en euros, marché européen, à adapter selon le pays et la devise locale), la mention obligatoire que l'étude est automatique (à valider sur le terrain) et le rappel que ce réseau radio ne remplace pas le 112 ni le numéro d'urgence local. Le dossier est généré à la volée à partir du dernier calcul : relancez l'étude si besoin d'un dossier à jour.
+
+Un **espace Secours de type « plan d'urgence local »** peut enregistrer l'identifiant du lieu (collé depuis cette recherche) dans ses réglages et ouvrir directement cette étude d'un clic, dans un nouvel onglet : l'espace reste cloisonné, ce n'est qu'un lien pratique vers cet outil de la carte générale.
+
+Limites connues de cette première version : seul le contour extérieur du lieu est étudié (pas les trous ni, au-delà de 10, les plus petites parties isolées d'un territoire à plusieurs morceaux) ; la source du contour (OpenStreetMap) est très complète en Europe mais plus inégale ailleurs, et certains petits lieux n'ont pas de limite publiée (l'étude le signale alors clairement). Comme pour toute étude de couverture de la carte, c'est une estimation à partir du relief public (IGN RGE ALTI en France, Copernicus DEM GLO-30 ailleurs) : à valider par un test de terrain avant toute installation.
+
 ## Toute la France : relief des autres départements
 Par défaut, les calculs de couverture portent sur le département de la carte, dont le relief est téléchargé à l'installation. Pour calculer ailleurs :
 

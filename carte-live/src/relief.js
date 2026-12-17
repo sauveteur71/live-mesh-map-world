@@ -1537,6 +1537,7 @@ function creerRelief(config, journal, fournisseurs, options = {}) {
     evaluerEmplacements,
     etatRealisme: () => realisme.etat(),
     altitude: alt, // lecture directe du MNT déjà en mémoire (pas de calcul de couverture) ; marche partout (IGN en France, Copernicus GLO-30 ailleurs)
+    sourceMnt: () => (monde ? 'Copernicus DEM GLO-30 (ESA)' : 'IGN RGE ALTI'), // pour un dossier PDF, un résumé affiché…
     couvrirPoint,
     couvrirPoints,
     relierPoints,

@@ -291,6 +291,14 @@ function ouvrirEspace(fichier, code, ctx, creation = null) {
       if (!b.centre) { ecrire('centreLat', null); ecrire('centreLon', null); }
       else { const p = position(b.centre); if (p.lat == null) throw new Error('Position invalide : latitude entre -90 et 90, longitude entre -180 et 180 (ex. 45.043, 3.885)'); ecrire('centreLat', p.lat); ecrire('centreLon', p.lon); ecrire('centreZoom', Math.min(19, Math.max(3, Math.round(Number(b.centre.zoom) || 14)))); }
     }
+    // Lieu du plan d'urgence local (identifiant OpenStreetMap, ex. « R123456 ») : sert uniquement à ouvrir l'étude
+    // de couverture radio de la carte principale (lien externe, voir dessinerGestion côté frontend) — l'espace
+    // reste cloisonné, rien d'autre n'en dépend ici.
+    if (b.lieuAdminId !== undefined) {
+      const v = txt(b.lieuAdminId, 16).toUpperCase();
+      if (v && !/^[NWR]\d{1,12}$/.test(v)) throw new Error('Identifiant de lieu invalide');
+      ecrire('lieuAdminId', v || null);
+    }
     touche();
     return { ok: true };
   }
@@ -810,7 +818,7 @@ ${tableau(['Heure', 'Auteur', 'Type', 'Équipe', 'Texte', 'Radio'], mc.map((m) =
       organisations: organisations(), reperes: reperes(), macros: macros(),
       canal: { nom: canalAttribue(), utilisable: !!canalReserve() && option('canal') },
       courriel: estResponsable(compte) ? { disponible: !!courriel && courriel.actif(), adresses: courriels() } : undefined,
-      evenement: ev, centre: centre(), conservationJours: Number(lire('conservation')) || 365,
+      evenement: ev, centre: centre(), lieuAdminId: lire('lieuAdminId') || null, conservationJours: Number(lire('conservation')) || 365,
       effectif: { prevu, categorie: cat, conforme: cat ? prevu >= cat.min && (cat.max == null || prevu <= cat.max) : null },
       equipes, interventions: q.interventions.all(Date.now() - 12 * 3600000),
       mainCourante: q.mainCourante.all(300).map((m) => (m.envoi != null ? { ...m, accuse: accuse(m) } : m)),

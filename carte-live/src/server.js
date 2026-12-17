@@ -45,6 +45,8 @@ const { creerNouveaux } = require('./nouveaux');
 const { creerRapport } = require('./rapport');
 const { creerSitesRoutiers } = require('./sites-routiers');
 const { creerDonateurs } = require('./donateurs');
+const { creerLieuxAdmin } = require('./lieux-admin');
+const { construireDossierLieu } = require('./dossier-plan-urgence');
 const installations = creerInstallations(path.dirname(config.fichierBase));
 const acquittements = creerAcquittements(path.dirname(config.fichierBase));
 let federation = null; // créée une fois le réseau prêt (voir plus bas)
@@ -127,6 +129,7 @@ const courriel = require('./courriel').creerCourriel({ config, journal });
 const frequentation = require('./frequentation').creerFrequentation({ db: stockage.db, config, journal, clientsEnLigne: () => (typeof wss !== 'undefined' ? wss.clients.size : 0) });
 // Mur des donateurs (HelloAsso + GitHub Sponsors) : désactivé tant qu'aucune source n'est configurée
 const donateurs = creerDonateurs({ config, journal });
+const lieuxAdmin = creerLieuxAdmin(path.dirname(config.fichierBase), journal);
 const nomCompte = (c) => (c ? c.indicatif ? `${c.identifiant} (${c.indicatif})` : c.identifiant : null);
 // « Membre » : tout compte connecté (messages texte, positions exactes) ; « admin » : réglages et pilotage
 // Démonstration (?consultation, en-tête X-Demo) : un visiteur lit en plus, en GET seulement, une liste d'écrans de
@@ -1084,7 +1087,9 @@ app.post('/api/relief/plan-zone', async (req, res) => {
   const RR = R(req);
   planZoneEnCours++;
   try {
-    const altMax = b.altmax !== undefined && Number.isFinite(Number(b.altmax)) ? Number(b.altmax) : null;
+    // b.altmax == null couvre à la fois « absent » et « null » — le navigateur envoie souvent explicitement null
+    // (pas de limite saisie) dans le JSON, que !== undefined laissait passer à tort comme 0 (aucun site autorisé)
+    const altMax = b.altmax != null && Number.isFinite(Number(b.altmax)) ? Number(b.altmax) : null;
     const r = await RR.planZone({ polygone: b.polygone, polygones: b.polygones, objectifPct: Number(b.objectif) || 95, max: Number(b.max) || 10, acces: filtre, avecReseau: b.reseau !== false, realiste: !!b.realiste, hs: b.hs, altMax });
     const id = crypto.randomBytes(6).toString('hex');
     cacheCouverture.set(id, { image: r.image });
@@ -1098,6 +1103,73 @@ app.get('/api/relief/couverture/:id.png', (req, res) => {
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.end(r.image);
+});
+
+// ---- Étude de couverture par lieu (volet radio d'un plan d'urgence local — équivalent du PCS français) -----------
+// Même algorithme que « zone dessinée à la main » (RR.planZone), appliqué au contour administratif d'un lieu
+// (commune, ville, village, municipalité… selon le pays — OpenStreetMap/Nominatim, voir lieux-admin.js) au lieu
+// d'un polygone tracé au clic. Recherche et contour sont ouverts à tout visiteur (comme le reste de l'onglet
+// Couverture) ; seul le calcul de plan est limité en débit.
+app.get('/api/lieux-admin/recherche', async (req, res) => {
+  try { res.json({ resultats: await lieuxAdmin.rechercher(req.query.q) }); } catch (e) { res.status(400).json({ erreur: e.message }); }
+});
+app.get('/api/lieux-admin/:id', async (req, res) => {
+  try { res.json(await lieuxAdmin.contour(req.params.id)); } catch (e) { res.status(400).json({ erreur: e.message }); }
+});
+// Rôle indicatif d'un site proposé (faute d'une donnée plus fine) : proche du centre déclaré du lieu → hub du
+// centre ; sensiblement plus haut que ce centre → relais de plateau ; sinon relais de vallée/hameau.
+function roleSiteLieu(site, centre, deniv) {
+  if (centre && lieuxAdmin.distanceM(site, centre) < 1200) return 'bourg';
+  if (deniv != null && site.alt - deniv > 120) return 'plateau';
+  return 'vallee';
+}
+const NOMS_ROLES_LIEU = { bourg: 'Hub centre', plateau: 'Relais plateau', vallee: 'Relais vallée' };
+let planLieuEnCours = 0;
+app.post('/api/relief/plan-lieu', async (req, res) => {
+  const b = req.body || {};
+  if (planLieuEnCours >= 2) return res.status(429).json({ erreur: 'Deux études de lieu sont déjà en cours : réessayez dans un instant' });
+  if (!estMembre(req) && limiterCalcul(req.ip)) return res.status(429).json({ erreur: 'Trop de calculs : réessayez dans quelques minutes' }); // (sécurité I9)
+  let c;
+  try { c = await lieuxAdmin.contour(b.id); } catch (e) { return res.status(400).json({ erreur: e.message }); }
+  const filtre = ['voiture', '4x4', 'pied'].includes(b.acces) ? b.acces : null;
+  const RR = R(req, c.centre);
+  planLieuEnCours++;
+  try {
+    // même correction que /api/relief/plan-zone : b.altmax peut valoir null explicitement (pas de limite saisie)
+    const altMax = b.altmax != null && Number.isFinite(Number(b.altmax)) ? Number(b.altmax) : null;
+    const r = await RR.planZone({ polygones: c.polygones, objectifPct: Number(b.objectif) || 95, max: Number(b.max) || 10, acces: filtre, avecReseau: b.reseau !== false, realiste: !!b.realiste, hs: b.hs, altMax });
+    const id = crypto.randomBytes(6).toString('hex');
+    const altBrute = c.centre ? RR.altitude(c.centre.lat, c.centre.lon) : NaN;
+    const altCentre = Number.isNaN(altBrute) ? null : altBrute;
+    r.sites.forEach((x) => { x.role = roleSiteLieu(x, c.centre, altCentre); x.roleNom = NOMS_ROLES_LIEU[x.role]; });
+    const lieuInfo = { id: c.id, nom: c.nom, pays: c.pays, population: c.population, surfaceKm2: c.surfaceKm2, centre: c.centre, polygones: c.polygones, anneauxEcartes: c.anneauxEcartes };
+    // On garde en mémoire, sous le même id que l'image, tout ce qu'il faut pour générer le dossier PDF à la demande
+    // (bouton « Exporter en dossier ») sans refaire le calcul : image déjà prête + résumé des résultats.
+    cacheCouverture.set(id, {
+      image: r.image,
+      dossier: {
+        date: Date.now(), lieu: lieuInfo, surfaceZoneKm2: lieuInfo.surfaceKm2 ?? null, sourceRelief: RR.sourceMnt(),
+        departPct: r.departPct, finalPct: r.finalPct, objectifPct: r.objectifPct, atteint: r.atteint,
+        parametres: r.parametres, image: r.image, sites: r.sites,
+      },
+    });
+    if (cacheCouverture.size > 60) cacheCouverture.delete(cacheCouverture.keys().next().value);
+    res.json({ ...r, image: `/api/relief/couverture/${id}.png`, dossierId: id, lieu: lieuInfo });
+  } catch (e) { res.status(400).json({ erreur: e.message }); } finally { planLieuEnCours--; }
+});
+// Dossier PDF prêt à imprimer pour le plan d'urgence local, à partir du dernier résultat d'étude (même id que
+// l'image de couverture). Génération à la volée (pdfkit, pas de dépendance lourde type Chromium) : rien n'est
+// stocké sur disque.
+app.get('/api/relief/plan-lieu/:id/pdf', async (req, res) => {
+  const entree = cacheCouverture.get(req.params.id);
+  if (!entree || !entree.dossier) return res.status(404).json({ erreur: 'Étude introuvable ou expirée : relancez le calcul de couverture.' });
+  try {
+    const pdf = await construireDossierLieu(entree.dossier);
+    const nomFichier = `couverture-${(entree.dossier.lieu.nom || 'lieu').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${nomFichier}"`);
+    res.end(pdf);
+  } catch (e) { journal('[Relief] dossier PDF lieu :', e.message); res.status(500).json({ erreur: 'Échec de la génération du dossier PDF.' }); }
 });
 
 // En-tête attendu par les services publics gratuits sans clé (Photon de Komoot, IGN) : un User-Agent identifiable
