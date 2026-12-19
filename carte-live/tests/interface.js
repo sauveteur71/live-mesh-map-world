@@ -843,6 +843,8 @@ async function essaiUsbAuto(navig, cookie) {
   const contexte = await navig.newContext({ viewport: { width: 1400, height: 900 }, locale: 'fr-FR' });
   await contexte.addCookies([cookie]);
   await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_visite', 'true'); localStorage.setItem('carte_live_langue', 'fr'); } catch { /* */ } });
+  // "Automatically link this PC's USB modules" is off by default since the opt-in change: turn it on for this test
+  await contexte.addInitScript(() => { try { localStorage.setItem('carte_live_usb_auto', 'true'); } catch { /* */ } });
   await contexte.addInitScript(simulerUsb);
   const { page, erreurs } = await ouvrir(contexte, '/');
   const attendre = async (f, ms = 15000) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (await page.evaluate(f)) return true; await page.waitForTimeout(300); } return false; };
