@@ -2,7 +2,7 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
-## Unreleased
+## 1.31.0
 
 ### 🔒 Privacy: the node owner decides
 - **“OK to MQTT” is respected**: a Meshtastic node whose owner refuses MQTT no longer appears on anything public (map, links, packets, API, exports, feed, sister maps). Map accounts still see the whole network. **Meshtastic turns this flag off by default**: on a private broker or a directly connected node, many nodes may leave the public map until their owners turn it on. Setting: `AFFICHAGE_PUBLIC_MQTT`.
