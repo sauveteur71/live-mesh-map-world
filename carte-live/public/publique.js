@@ -79,6 +79,7 @@ async function demarrer() {
   fetch('/api/compte').then((r) => r.json()).then((u) => { if (u && u.role === 'admin') document.getElementById('lien-complet').hidden = false; }).catch(() => {});
   carte = L.map('carte', { zoomControl: false, attributionControl: true }).setView(config.centre, config.zoom);
   // « Explorer en détail » : la carte complète en consultation, sur la même vue
+  { const a = document.getElementById('lien-explorer'); if (a) a.hidden = !config.demoPublique; }
   const majExplorer = () => { const a = document.getElementById('lien-explorer'); if (!a) return; const c = carte.getCenter(); a.href = `/?consultation&vue=${c.lat.toFixed(4)},${c.lng.toFixed(4)},${carte.getZoom()}`; };
   carte.on('moveend', majExplorer); majExplorer();
   carte.attributionControl.setPrefix('Carte live par F4GLD · <a href="https://www.helloasso.com/associations/radioclub-du-velay/formulaires/2" target="_blank" rel="noopener" title="Soutenir le projet (don au Radio-club du Velay)">♥ Soutenir le projet</a> · <a href="https://github.com/sauveteur71/live-mesh-map-world" target="_blank" rel="noopener">Code sur GitHub</a> · <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');

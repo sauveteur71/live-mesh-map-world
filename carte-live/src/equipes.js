@@ -1,4 +1,5 @@
 'use strict';
+const { MIN_REPONSE_POSITION_MIN } = require('./limites-firmware');
 // Équipes : un canal Meshtastic chiffré (nom + clé AES-256) par équipe, posé ou retiré à distance sur les nœuds
 // des intervenants par le module de la carte (administration PKI, clé du module dans leurs clés d'administration).
 //
@@ -169,13 +170,13 @@ function creerEquipes({ config, administration, journal, positionDe = () => null
     diffuser({ genre: 'equipes' });
     return vue(e);
   }
-  // Mode recherche : positions demandées souvent (toutes les 2 à 5 min) pendant une durée limitée, puis retour au suivi normal
+  // Mode recherche : positions demandées souvent (toutes les 3 à 10 min) pendant une durée limitée, puis retour au suivi normal
   function recherche(id, { minutes, intervalle }, auteur) {
     const e = exiger(id);
     const d = Number(minutes);
     if (!d) { delete e.recherche; sauver(true); diffuser({ genre: 'equipes' }); return vue(e); }
     if (![15, 30, 60, 120].includes(d)) throw new Error('Durée de recherche invalide');
-    const iv = [2, 3, 5].includes(Number(intervalle)) ? Number(intervalle) : 2;
+    const iv = [3, 5, 10].includes(Number(intervalle)) ? Number(intervalle) : MIN_REPONSE_POSITION_MIN; // un nœud ne répond pas plus souvent
     e.recherche = { debut: Date.now(), jusqua: Date.now() + d * 60000, intervalle: iv, auteur };
     e.dernierSuivi = 0;
     sauver(true);

@@ -17,6 +17,8 @@ function nombre(nom, defaut) {
 const ALIAS_OUI_NON = { yes: 'oui', y: 'oui', true: 'oui', on: 'oui', no: 'non', n: 'non', false: 'non', off: 'non' };
 const ALIAS_VALEURS = {
   CARTE_FOND: { dark: 'sombre', map: 'plan', 'dark-map': 'plan-sombre', 'map-dark': 'plan-sombre', satellite: 'photos', aerial: 'photos', topographic: 'topo' },
+  AFFICHAGE_PUBLIC_MQTT: { 'hide-refusals': 'refus-masques', 'opt-in-only': 'accord-seulement', all: 'tous' },
+  POSITIONS_EXACTES_PUBLIQUES: { relays: 'relais', routers: 'relais', infrastructure: 'infrastructure', none: 'aucune' },
   CARTE_RESEAUX: { both: 'les-deux', all: 'les-deux' },
   MESHCORE_PERIMETRE: { department: 'departement', area: 'departement', neighbours: 'voisins', neighbors: 'voisins', nationwide: 'national', country: 'national' },
 };
@@ -69,13 +71,21 @@ const config = {
     motDePasse: texte('ADMIN_MOT_DE_PASSE'),
     secret: texte('SECRET_SESSION', ''),
   },
-  // Précision publique des positions (nombre de décimales, 3 ≈ 100 m). -1 = pas d'arrondi.
-  precisionPublique: nombre('PRECISION_PUBLIQUE_DECIMALES', 3),
+  // Précision publique des positions (nombre de décimales, 2 ≈ 1 km, 3 ≈ 100 m). -1 = pas d'arrondi. Par défaut 2 :
+  // proche du plafond du firmware sur un canal public (15 bits, maille d'environ 700 m).
+  precisionPublique: nombre('PRECISION_PUBLIQUE_DECIMALES', 2),
+  // Ce que voit un visiteur sans compte (voir confidentialite.js)
+  confidentialite: {
+    affichageMqtt: ['refus-masques', 'accord-seulement', 'tous'].includes(texte('AFFICHAGE_PUBLIC_MQTT').toLowerCase()) ? texte('AFFICHAGE_PUBLIC_MQTT').toLowerCase() : 'refus-masques',
+    positionsExactes: ['relais', 'infrastructure', 'aucune'].includes(texte('POSITIONS_EXACTES_PUBLIQUES').toLowerCase()) ? texte('POSITIONS_EXACTES_PUBLIQUES').toLowerCase() : 'relais',
+    // Démonstration sans compte (?consultation) : messages des canaux publics et écrans de gestion en lecture
+    demoPublique: texte('DEMO_PUBLIQUE', 'non') === 'oui',
+  },
   // Exports (GeoJSON, Prometheus, Home Assistant) : jeton facultatif exigé s'il est défini
   exportJeton: texte('EXPORT_JETON'),
   noeudsSurveilles: texte('NOEUDS_SURVEILLES').split(/[,;]/).map((s) => s.trim()).filter(Boolean),
   seuils: {
-    muetMinutes: nombre('SEUIL_MUET_MINUTES', 120),
+    muetMinutes: nombre('SEUIL_MUET_MINUTES', 240),
     actifMinutes: nombre('SEUIL_ACTIF_MINUTES', 60),
     inactifHeures: nombre('SEUIL_INACTIF_HEURES', 6),
     tensionVolts: nombre('SEUIL_TENSION_VOLTS', 3.5),
@@ -86,7 +96,7 @@ const config = {
     emissionPourcent: nombre('SEUIL_EMISSION_POURCENT', 8),
   },
   carte: {
-    titre: texte('CARTE_TITRE', 'Carte live · Réseau Meshtastic'),
+    titre: texte('CARTE_TITRE', 'Live Mesh Map'),
     centreLat: nombre('CARTE_CENTRE_LAT', 45.08),
     centreLon: nombre('CARTE_CENTRE_LON', 3.88),
     zoom: nombre('CARTE_ZOOM', 10),

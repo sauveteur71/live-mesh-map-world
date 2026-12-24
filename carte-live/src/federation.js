@@ -16,8 +16,8 @@ function creerFederation({ config, stockage, reseau, installations, journal, ver
   // Ce que cette carte publie : relais et passerelles positionnés, entendus depuis 3 jours, et leurs liaisons
   function publier() {
     const limite = Date.now() - 3 * 86400000;
-    const relais = stockage.q.noeuds.all().filter((n) => n.lat != null && reseau.estSurveille(n) && (n.dernier_vu || 0) >= limite)
-      .map((n) => { const f = installations.radio(n.num); return { id: n.id, num: n.num, nom: n.nom_long || n.nom_court || n.id, role: n.role, lat: n.lat, lon: n.lon, alt: n.alt, passerelle: !!n.est_passerelle, dernierVu: n.dernier_vu, hauteur: f.h ?? null, gain: f.gain ?? null }; });
+    const relais = stockage.q.noeuds.all().filter((n) => n.lat != null && reseau.estSurveille(n) && (n.dernier_vu || 0) >= limite && !reseau.confidentialite.estMasque(n.num))
+      .map((n) => { const f = installations.radio(n.num), v = reseau.vueNoeud(n, false); return { id: n.id, num: n.num, nom: n.nom_long || n.nom_court || n.id, role: n.role, lat: v.lat, lon: v.lon, alt: n.alt, passerelle: !!n.est_passerelle, dernierVu: n.dernier_vu, hauteur: f.h ?? null, gain: f.gain ?? null }; });
     const nums = new Set(relais.map((r) => r.num));
     const liens = reseau.liens(24 * 3600000).filter((l) => nums.has(l.a) && nums.has(l.b)).map((l) => ({ a: l.a, b: l.b, snr: l.snr, source: l.source, dernierVu: l.dernierVu }));
     return {

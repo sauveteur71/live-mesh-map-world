@@ -92,11 +92,15 @@ function creerCouvertureMesuree(stockage) {
   // Surface d'un hexagone régulier de rayon (centre -> sommet) « rayon » mètres : (3√3/2)·rayon²
   const SURFACE_HEX_KM2 = ((3 * RACINE3) / 2) * RAYON_HEX_M * RAYON_HEX_M / 1e6;
 
-  function calculer({ jours = 7, noeud = null } = {}) {
-    const cle = `${jours}|${noeud}`;
+  // confidentialite : vue d'un visiteur sans compte. Sans les nœuds masqués, sans nom d'émetteur, et sans les mesures
+  // d'un particulier immobile : une case de 300 m autour de lui dirait où il habite malgré l'arrondi de la carte.
+  function calculer({ jours = 7, noeud = null, confidentialite = null } = {}) {
+    const cle = `${jours}|${noeud}|${confidentialite ? 'public' : ''}`;
     if (cache && cache.cle === cle && Date.now() - cache.heure < 120000) return cache.r;
     const depuis = Date.now() - jours * 86400000;
-    const { sortie, noeuds } = points(depuis, noeud);
+    const { sortie: toutes, noeuds } = points(depuis, noeud);
+    const montrable = (p) => !confidentialite.estMasque(p.de) && !confidentialite.estMasque(p.passerelle) && (p.mobile || confidentialite.positionExacte(noeuds.get(p.de)));
+    const sortie = confidentialite ? toutes.filter(montrable) : toutes;
     const nom = (x) => { const n = noeuds.get(x); return n ? n.nom_long || n.nom_court || n.id : String(x); };
     if (!sortie.length) {
       const vide = { jours, noeud, mesures: 0, cellules: [], directes: 0, viaRelais: 0, surfaceKm2: 0, emetteurs: 0, rayonM: RAYON_HEX_M };
@@ -131,7 +135,7 @@ function creerCouvertureMesuree(stockage) {
       const sommets = sommetsHex(cx, cy, RAYON_HEX_M).map(([x, y]) => repere.versLatLon(x, y)).map(([la, lo]) => [+la.toFixed(6), +lo.toFixed(6)]);
       return {
         lat: +lat.toFixed(6), lon: +lon.toFixed(6), sommets, n: c.n, direct: c.direct, snrMax: c.snrMax, dernier: c.dernier,
-        emetteurs: [...c.emetteurs].slice(0, 5).map(nom),
+        emetteurs: confidentialite ? [] : [...c.emetteurs].slice(0, 5).map(nom),
         passerelles: [...c.passerelles.values()].sort((a, b) => (b.snr ?? -99) - (a.snr ?? -99)).slice(0, 4).map((g) => ({ nom: nom(g.num), snr: g.snr, n: g.n })),
       };
     });

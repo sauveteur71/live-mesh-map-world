@@ -342,7 +342,10 @@ function creerReseauMc(db, config, canauxInitiaux, journal = () => {}) {
 
   function vueNoeud(n, membre, maintenant = Date.now()) {
     const infra = ROLES_RELAIS.has(n.role) || !!n.observateur;
-    const dec = membre || infra ? -1 : config.precisionPublique;
+    // Position exacte au public pour les répéteurs et salons seulement : un observateur est souvent un domicile
+    const mode = (config.confidentialite || {}).positionsExactes || 'relais';
+    const exacte = config.precisionPublique < 0 || (mode !== 'aucune' && (ROLES_RELAIS.has(n.role) || (mode === 'infrastructure' && !!n.observateur)));
+    const dec = membre || exacte ? -1 : config.precisionPublique;
     let details = null;
     try { details = n.details_observateur ? JSON.parse(n.details_observateur) : null; } catch { /* ignoré */ }
     return {
@@ -351,7 +354,7 @@ function creerReseauMc(db, config, canauxInitiaux, journal = () => {}) {
       premierVu: n.premier_vu, dernierVu: n.dernier_vu, derniereAnnonce: n.derniere_annonce, horodatageAnnonce: n.horodatage_annonce,
       snr: n.snr, rssi: n.rssi, sautsMin: n.sauts_min, sautsDernier: n.sauts_dernier,
       observateur: !!n.observateur, observateurVu: n.observateur_vu, etatObservateur: n.etat_observateur, detailsObservateur: details,
-      infrastructure: infra, statut: statut(n, maintenant),
+      infrastructure: infra, positionExacte: membre || exacte, statut: statut(n, maintenant),
     };
   }
 

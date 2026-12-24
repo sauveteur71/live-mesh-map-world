@@ -10,9 +10,11 @@ function creerExports({ config, stockage, reseau, reseauMc, maintenance, santeCa
     const h = String(req.headers.authorization || '');
     return req.query.jeton === j || h === 'Bearer ' + j;
   };
+  // Les exports sont publics (sauf jeton) : même règle que la carte publique
+  const visible = (num) => num == null || !reseau.confidentialite.estMasque(num);
   const noeudsVisibles = () => {
     const maintenant = Date.now();
-    return stockage.q.noeuds.all().map((n) => reseau.vueNoeud(n, false, maintenant)).filter((n) => n.lat != null);
+    return stockage.q.noeuds.all().filter((n) => !reseau.confidentialite.estMasque(n.num)).map((n) => reseau.vueNoeud(n, false, maintenant)).filter((n) => n.lat != null);
   };
 
   function noeudsGeoJSON() {
@@ -37,12 +39,12 @@ function creerExports({ config, stockage, reseau, reseauMc, maintenance, santeCa
 
   function resume() {
     const st = reseau.statistiques();
-    const al = alertes();
+    const al = alertes().filter((a) => visible(a.noeud));
     let couverture = null;
     try { const c = relief.classement(); couverture = c && c.reseauActuel ? c.reseauActuel.pct : null; } catch { /* relief pas prêt */ }
     const relais = {};
-    try { for (const x of maintenance.chargeRadio()) relais[x.nom] = { emission: x.emission, canal: x.canal, emission24h: x.emission24 }; } catch { /* ignoré */ }
-    try { for (const x of maintenance.autonomie()) relais[x.nom] = { ...(relais[x.nom] || {}), tension: x.tension, joursSansSoleil: x.joursSansSoleil, etatBatterie: x.etat }; } catch { /* ignoré */ }
+    try { for (const x of maintenance.chargeRadio()) if (visible(x.num)) relais[x.nom] = { emission: x.emission, canal: x.canal, emission24h: x.emission24 }; } catch { /* ignoré */ }
+    try { for (const x of maintenance.autonomie()) if (visible(x.num)) relais[x.nom] = { ...(relais[x.nom] || {}), tension: x.tension, joursSansSoleil: x.joursSansSoleil, etatBatterie: x.etat }; } catch { /* ignoré */ }
     const s = santeCarte.etat();
     return {
       heure: new Date().toISOString(),
@@ -80,7 +82,7 @@ function creerExports({ config, stockage, reseau, reseauMc, maintenance, santeCa
     // Nœuds surveillés (relais, passerelles, nœuds suivis) : un relevé par nœud, pour alerter depuis Prometheus /
     // Alertmanager quand l'un d'eux se tait (même principe que mesh-metrics)
     const t = Date.now();
-    const mt = stockage.q.noeuds.all().filter((n) => reseau.estSurveille(n));
+    const mt = stockage.q.noeuds.all().filter((n) => reseau.estSurveille(n) && !reseau.confidentialite.estMasque(n.num));
     const lt = (n) => `{reseau="meshtastic",id="${e(n.id)}",nom="${e(n.nom_long || n.nom_court || n.id)}",role="${e(n.role || '')}"}`;
     let mc = [];
     try { if (config.meshcore.actif) mc = reseauMc.surveilles(adminMc ? adminMc.memorises() : []); } catch { /* MeshCore pas prêt */ }
@@ -99,7 +101,7 @@ function creerExports({ config, stockage, reseau, reseauMc, maintenance, santeCa
       g('meshcore_sans_reponse', 'Demandes d’état restées sans réponse de suite', mc.map((n) => [lc(n), (sup[n.cle] || {}).essais || 0]));
     }
     let toutes = [];
-    try { toutes = [...alertes(), ...alertesMc()]; } catch { /* ignoré */ }
+    try { toutes = [...alertes().filter((a) => visible(a.noeud)), ...alertesMc()]; } catch { /* ignoré */ }
     g('alerte_active', 'Alerte active (une ligne par alerte)', toutes.map((a, i) => [`{cle="${e(a.cle || a.num || i)}",type="${e(a.type || '')}",niveau="${e(a.niveau || '')}",nom="${e(a.nom || '')}"}`, 1]));
     return l.join('\n') + '\n';
   }

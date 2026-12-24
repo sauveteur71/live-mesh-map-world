@@ -884,7 +884,7 @@ async function chargerBavards() {
   $('#resume-bavards').textContent = l.length ? `${tr(`${l.length} nœud${l.length > 1 ? 's' : ''}`)}${ri.total ? ` · ${tr(`${ri.total} paquets réinjectés de MQTT`)}` : ''}` : tr('aucun');
   z.innerHTML = l.map((b) => {
     const pb = b.problemes.filter((x) => x.radio !== false);
-    const txt = (pb.length ? pb : b.problemes).map((x) => `${LIB[x.port] || x.port} toutes les ${dur(x.medianS)}`).join(', ');
+    const txt = (pb.length ? pb : b.problemes).map((x) => tr(`${LIB[x.port] || x.port} toutes les ${dur(x.medianS)}`)).join(', ');
     return `<div class="ligne cliquable" data-bavard="${b.num}"><span class="point attention"></span><span class="titre">${esc(b.nom)} <small>${esc(b.role || '')}${b.administrable ? ' · programmable' : ''}</small>
       <small>envoie ${esc(txt)} · ${b.paquetsJour} paquets/j</small></span></div>`;
   }).join('') + (l.length ? '<div class="actions-prop"><button class="mini" id="bavards-detail">🚦 Contrôle du trafic et correction…</button></div>' : '<div class="vide">Aucun nœud trop bavard entendu en radio sur 24 h. 👍</div>');
@@ -3307,7 +3307,7 @@ async function ouvrirFiche(num) {
   $('#fiche-contenu').innerHTML = `
     <h2>${esc(n.nomLong || n.id)}</h2>
     <div class="ident">${esc(n.nomCourt || '')} · ${esc(n.id)} · ${n.num} ${boutonsSuivi(n.num)}</div>
-    ${blocCoords(n.lat, n.lon, { alt: n.alt, approx: !etat.membre && !n.infrastructure && etat.config.precisionPublique >= 0 })}
+    ${blocCoords(n.lat, n.lon, { alt: n.alt, approx: n.positionExacte === false })}
     ${n.lat == null ? '<div class="note">📍 Aucune position reçue : ce nœud n’est pas perdu, il ne partage pas sa position. Depuis le firmware 2.8, la diffusion de la position est coupée par défaut et la position exacte n’est jamais envoyée sur un canal public. Son propriétaire peut l’activer dans l’appli Meshtastic (Position), sur un canal privé pour une position exacte.</div>' : flou ? `<div class="note">📍 Position volontairement floutée par le nœud (${precisionTexte(n.precision)}) : il se trouve quelque part dans le cercle pointillé, pas forcément sur le point.</div>` : ''}
     <div class="badges">
       <span class="badge ${n.statut}">${{ actif: 'Actif', recent: 'Récent', inactif: 'Inactif' }[n.statut]}</span>
@@ -6299,7 +6299,7 @@ meshtastic --host 192.168.1.50 --dest '!a1b2c3d4' --set security.is_managed true
       <label class="case"><input type="checkbox" data-positions ${e.positions ? 'checked' : ''}> Positions des membres sur le canal d’équipe (s’applique aux prochains envois)</label>
       ${(e.sos || []).map((x) => `<div class="alerte ${x.pris ? 'info-lecture' : 'critique'} sos-eq">🆘 <b>${esc(x.nom)}</b> demande de l’aide ${ilYa(x.heure)} : « ${esc(x.texte)} »${x.position ? ` · <a href="#" data-voir-pos="${x.position.lat},${x.position.lon}">📍 voir</a> <small class="mono">${esc((window.DFCI && DFCI.versDfci(x.position.lat, x.position.lon)) || '')}</small>` : ''}${x.pris ? ` <small>· pris en compte par ${esc(x.prisPar || '?')} ${ilYa(x.pris)}</small>` : ` <button class="mini principal" data-sos-pris="${x.id}">✔ Pris en compte</button>`}</div>`).join('')}
       <div class="parametres compact">
-        <label>Mode recherche <select data-recherche><option value="0">${e.recherche ? '⏹ Arrêter' : '— désactivé —'}</option>${[15, 30, 60, 120].map((m) => `<option value="${m}">positions toutes les 2 min pendant ${m >= 60 ? m / 60 + ' h' : m + ' min'}</option>`).join('')}</select></label>
+        <label>Mode recherche <select data-recherche><option value="0">${e.recherche ? '⏹ Arrêter' : '— désactivé —'}</option>${[15, 30, 60, 120].map((m) => `<option value="${m}">positions toutes les 3 min pendant ${m >= 60 ? m / 60 + ' h' : m + ' min'}</option>`).join('')}</select></label>
         ${e.recherche ? `<span class="note">🔎 En cours jusqu’à ${new Date(e.recherche.jusqua).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (toutes les ${e.recherche.intervalle} min)</span>` : ''}
       </div>
       <div class="parametres compact">
@@ -6353,7 +6353,7 @@ meshtastic --host 192.168.1.50 --dest '!a1b2c3d4' --set security.is_managed true
     bloc.querySelectorAll('[data-sos-pris]').forEach((b) => (b.onclick = async () => { try { await postJson(`/api/equipes/${id}/sos/${b.dataset.sosPris}`, {}); ficheEquipes(id); } catch (e) { retour(e.message); } }));
     bloc.querySelector('[data-recherche]').onchange = async (ev) => {
       const m = Number(ev.target.value);
-      try { await postJson(`/api/equipes/${id}/recherche`, { minutes: m, intervalle: 2 }); ficheEquipes(id).then(() => { const b = z.querySelector(`[data-eq="${id}"] [data-retour]`); if (b) b.textContent = m ? `🔎 Mode recherche : positions demandées toutes les 2 min pendant ${m} min, puis retour au suivi habituel. Chaque demande est un paquet radio.` : 'Mode recherche arrêté.'; }); } catch (e) { retour(e.message); }
+      try { await postJson(`/api/equipes/${id}/recherche`, { minutes: m, intervalle: 3 }); ficheEquipes(id).then(() => { const b = z.querySelector(`[data-eq="${id}"] [data-retour]`); if (b) b.textContent = m ? `🔎 Mode recherche : positions demandées toutes les 3 min pendant ${m} min, puis retour au suivi habituel. Chaque demande est un paquet radio.` : 'Mode recherche arrêté.'; }); } catch (e) { retour(e.message); }
     };
     { const bz = bloc.querySelector('[data-secteurs]'); if (bz) bz.onclick = () => ficheSecteurs({ equipe: id }); }
     bloc.querySelector('[data-positions]').onchange = async (ev) => { try { await postJson(`/api/equipes/${id}`, { positions: ev.target.checked }, 'PATCH'); retour('Enregistré : « Renvoyer » ou une nouvelle clé l’appliquera aux nœuds déjà membres.'); } catch (e) { retour(e.message); } };
@@ -7886,7 +7886,8 @@ async function demarrer() {
   // Mode consultation (?consultation, lien « Explorer en détail » de la carte publique) : tout en lecture, aucune
   // action d'écriture ni d'émission radio, même pour un compte connecté. Le serveur refuse de toute façon ces
   // actions à un visiteur ; ici on retire aussi les boutons.
-  etat.consultation = new URLSearchParams(location.search).has('consultation');
+  // Démonstration fermée par l'administrateur (DEMO_PUBLIQUE, fermée par défaut) : la carte publique habituelle
+  etat.consultation = DEMO && (!!etat.config.demoPublique || !!etat.config.compte);
   if (etat.consultation) { etat.config.admin = true; etat.config.gestion = true; etat.config.membre = true; etat.demo = true; document.body.classList.add('consultation'); }
   etat.admin = etat.config.admin;
   etat.gestion = !!etat.config.gestion;

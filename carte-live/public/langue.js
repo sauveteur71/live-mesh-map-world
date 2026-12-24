@@ -116,6 +116,8 @@
   window.tr = (t) => (pret ? traduire(String(t)) : t);
   const poses = new WeakMap(); // nœuds texte déjà traduits par nous : valeur posée
   const IGNORER = 'script,style,textarea,code,pre,[translate="no"],.notranslate,.leaflet-tile-pane';
+  // Attributs (aide des champs) : une zone de saisie n'est ignorée que pour son contenu, écrit par l'utilisateur
+  const IGNORER_ATTRS = 'script,style,[translate="no"],.notranslate,.leaflet-tile-pane';
   const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
   function traduireNoeud(n) {
     if (n.nodeType === 3) {
@@ -133,10 +135,13 @@
       return;
     }
     if (n.nodeType !== 1) return;
-    if (n.closest(IGNORER)) return;
+    if (n.closest(IGNORER)) { if (n.matches('textarea') && !n.closest(IGNORER_ATTRS)) traduireAttrs(n); return; }
     traduireAttrs(n);
     const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-      acceptNode: (x) => (x.nodeType === 1 && x.matches(IGNORER) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      acceptNode: (x) => {
+        if (x.nodeType !== 1 || !x.matches(IGNORER)) return NodeFilter.FILTER_ACCEPT;
+        return x.matches('textarea') && !x.matches(IGNORER_ATTRS) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; // son texte reste ignoré (traduireNoeud)
+      },
     });
     let x;
     while ((x = w.nextNode())) { if (x.nodeType === 3) traduireNoeud(x); else traduireAttrs(x); }

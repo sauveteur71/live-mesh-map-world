@@ -1785,7 +1785,7 @@ async function mcOuvrirFiche(cle, ongletInitial) {
   zc.innerHTML = `
     <h2>${esc(n.nom || n.id)}</h2>
     <div class="ident">MeshCore · <span class="mono">${esc(n.cle.slice(0, 16))}…</span> <button class="mini" data-copier="${esc(n.cle)}" title="Copier la clé publique complète">Copier la clé</button> ${boutonsSuivi(n.cle)}</div>
-    ${blocCoords(n.lat, n.lon, { approx: !etat.membre && !n.infrastructure && etat.config.precisionPublique >= 0 })}
+    ${blocCoords(n.lat, n.lon, { approx: n.positionExacte === false })}
     <div class="badges">
       <span class="badge ${n.statut}">${{ actif: 'Actif', recent: 'Récent', inactif: 'Inactif' }[n.statut]}</span>
       <span class="badge" style="color:${r.hex};border-color:${r.hex}66">${esc(r.un)}</span>
