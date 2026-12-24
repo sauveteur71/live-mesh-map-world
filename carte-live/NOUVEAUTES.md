@@ -2,6 +2,14 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## 1.32.0
+
+### 🗺️ Coverage study for any place in the world
+- Ported from the France edition: searching and outlining an administrative place (city, town, village, municipality) to run a radio-coverage study without drawing the area by hand. The France edition uses geo.api.gouv.fr (French municipalities only); this edition uses Nominatim (OpenStreetMap) instead, which covers every country — contour accuracy depends on what local contributors have mapped, and is lower outside Europe.
+- New emergency-plan dossier (PDF): outline, coverage, proposed sites, and an estimated budget in euros (adjust for your own country and currency) — a reminder that this is a one-time investment, with zero running cost.
+- Coverage tab: place search, direct link `?etude-lieu=<id>`. Local emergency plan ("Espace Secours"): `lieuAdminId` field (OpenStreetMap id, e.g. `R123456`) with a link to the study.
+- Known limitation: `lieuAdminId` is pasted by hand (no built-in search in the form yet, unlike the French INSEE code, which people know from memory) — planned for a later version.
+
 ## 1.31.0
 
 ### 🔒 Privacy: the node owner decides

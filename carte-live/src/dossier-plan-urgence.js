@@ -1,0 +1,210 @@
+'use strict';
+// Dossier PDF de l'étude de couverture par lieu (bouton « Exporter en dossier », voir server.js et lieux-admin.js).
+// Document léger construit avec pdfkit (pur JS, pas de dépendance lourde type Chromium) à partir du résultat déjà
+// calculé par relief.js (planZone) : mêmes données que celles affichées dans la carte, mises en forme pour impression
+// ou archivage dans le dossier du plan d'urgence local (équivalent du PCS français — voir secours.js, genre « pcs »).
+
+const PDFDocument = require('pdfkit');
+
+const COULEUR_TITRE = '#0f3b36';
+const COULEUR_TEXTE = '#1f2933';
+const COULEUR_DOUX = '#52606d';
+const COULEUR_ALERTE = '#92400e';
+const ROLES = { bourg: 'Hub centre', plateau: 'Relais plateau', vallee: 'Relais vallée' };
+
+// Prix indicatifs (euros, prix public en ligne, hors installation ou intervention en hauteur) : à adapter selon le
+// pays et la devise locale — ces montants viennent du marché européen et ne sont donnés qu'à titre d'ordre de
+// grandeur. Un hub proche du centre (site facile d'accès, secteur ou solaire léger) coûte moins cher qu'un relais
+// de plateau ou de vallée (souvent isolé, donc solaire renforcé + antenne dédiée).
+const PRIX_HUB_CENTRE = 100; // relais solaire compact
+const PRIX_RELAIS_RENFORCE = 280; // relais solaire renforcé (sites moins accessibles)
+const PRIX_ANTENNE = 50; // antenne dédiée du relais renforcé
+const PRIX_DIVERS = 100; // forfait câbles, fixations, frais de port — dès qu'au moins un relais est proposé
+
+const fmtDate = (t) => new Date(t).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: 'long', year: 'numeric' });
+const fmtNb = (v) => (v == null ? '—' : Number(v).toLocaleString('fr-FR'));
+const fmtPrix = (v) => `${v.toLocaleString('fr-FR')} €`;
+const nomSite = (s) => s.nom || (s.lieuNom ? `Point haut de ${s.lieuNom}` : `Point haut (${s.alt} m)`);
+
+// Construit les lignes du budget prévisionnel à partir des sites retenus (rôle centre / plateau / vallée).
+function lignesBudget(sites) {
+  const nbCentre = sites.filter((s) => s.role === 'bourg').length;
+  const nbRenforce = sites.filter((s) => s.role === 'plateau' || s.role === 'vallee').length;
+  const lignes = [];
+  if (nbCentre) lignes.push({ poste: 'Relais solaire compact (hub centre)', qte: nbCentre, pu: PRIX_HUB_CENTRE, total: nbCentre * PRIX_HUB_CENTRE });
+  if (nbRenforce) {
+    const puRenforce = PRIX_RELAIS_RENFORCE + PRIX_ANTENNE;
+    lignes.push({ poste: 'Relais solaire renforcé + antenne (plateau/vallée)', qte: nbRenforce, pu: puRenforce, total: nbRenforce * puRenforce });
+  }
+  if (sites.length) lignes.push({ poste: 'Divers (câbles, fixations, frais de port)', qte: 1, pu: PRIX_DIVERS, total: PRIX_DIVERS });
+  return lignes;
+}
+
+/**
+ * Construit le dossier PDF à partir d'un résultat de /api/relief/plan-lieu (voir server.js, clé « dossier »
+ * du cache de couverture) : lieu, sites proposés, paramètres et image PNG de la couverture.
+ * Renvoie une Promise<Buffer>.
+ */
+function construireDossierLieu(d) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 50, bufferPages: true, info: { Title: `Étude de couverture — ${d.lieu.nom}`, Author: 'Carte live Meshtastic/MeshCore' } });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const largeurUtile = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+    const titre = (t) => doc.moveDown(0.6).fontSize(14).fillColor(COULEUR_TITRE).font('Helvetica-Bold').text(t).moveDown(0.3);
+    const para = (t, opts = {}) => doc.fontSize(10.5).fillColor(COULEUR_TEXTE).font('Helvetica').text(t, opts);
+    const ligne = () => doc.moveTo(doc.x, doc.y).lineTo(doc.x + largeurUtile, doc.y).strokeColor('#d9e2ec').lineWidth(1).stroke().moveDown(0.4);
+
+    // ---- En-tête ------------------------------------------------------------------------------------------
+    doc.fontSize(18).fillColor(COULEUR_TITRE).font('Helvetica-Bold').text(`Étude de couverture radio — ${d.lieu.nom}`);
+    doc.fontSize(11).fillColor(COULEUR_DOUX).font('Helvetica').text('Volet radio Meshtastic/MeshCore d’un plan d’urgence local');
+    doc.fontSize(9.5).fillColor(COULEUR_DOUX).text(`Document généré automatiquement le ${fmtDate(d.date)} par la carte live Meshtastic/MeshCore`);
+    ligne();
+
+    // ---- 1. Contexte et données du lieu --------------------------------------------------------------
+    titre('1. Le lieu étudié');
+    const l = d.lieu;
+    para(l.pays ? `${l.nom} (${l.pays})` : l.nom);
+    const infosLieu = [
+      l.population != null ? `${fmtNb(l.population)} habitants (ordre de grandeur, source OpenStreetMap)` : null,
+      `${d.surfaceZoneKm2} km² effectivement étudiés par cette étude`,
+    ].filter(Boolean).join(' · ');
+    para(infosLieu);
+    if (l.anneauxEcartes) para(`Remarque : ${l.anneauxEcartes} partie(s) isolée(s) du territoire (îlot, enclave) n'ont pas pu être étudiée(s) dans cette version de l'outil.`, { oblique: true });
+    doc.moveDown(0.4);
+    para(`Relief utilisé : ${d.sourceRelief || 'modèle numérique de terrain public'}, avec courbure terrestre et diffraction (lame de couteau, recommandation ITU-R P.526).`);
+
+    // ---- 2. Résultat de l'étude -----------------------------------------------------------------------------
+    titre('2. Couverture radio estimée');
+    para(`Réseau actuel : ${fmtNb(d.departPct)} % du lieu couvert.`);
+    para(`Avec les ${d.sites.length} site${d.sites.length > 1 ? 's' : ''} proposé${d.sites.length > 1 ? 's' : ''} ci-dessous : ${fmtNb(d.finalPct)} % — objectif visé ${d.objectifPct} % (${d.atteint ? 'atteint' : 'non atteint avec ces critères'}).`);
+    // Note : planZone() ne renvoie pas de marge de sécurité dédiée (contrairement à planDepartement) — on s'en tient
+    // donc au préréglage, aux pertes d'environnement et à la portée maximale réellement utilisés pour cette étude.
+    if (d.parametres) para(`Préréglage radio : ${d.parametres.preset}, pertes d'environnement ${d.parametres.env} dB, portée maximale étudiée ${d.parametres.rayonKm} km.`, { oblique: true });
+    doc.moveDown(0.3);
+
+    if (d.image) {
+      try {
+        const w = Math.min(380, largeurUtile);
+        const x = doc.x + (largeurUtile - w) / 2;
+        doc.image(d.image, x, doc.y, { width: w });
+        doc.moveDown(0.2);
+        doc.y += w * 0.78; // l'image n'étant pas forcément carrée, une marge large évite tout chevauchement
+      } catch { /* image illisible : le dossier continue sans elle */ }
+      doc.fontSize(8.5).fillColor(COULEUR_DOUX).font('Helvetica-Oblique')
+        .text('Zone de couverture (vue de dessus, nord en haut) : bleu = déjà couvert par le réseau actuel, turquoise = apporté par les sites proposés, rouge = encore non couvert.', { width: largeurUtile });
+      doc.moveDown(0.5);
+    }
+
+    // ---- 3. Sites de relais proposés -------------------------------------------------------------------------
+    if (doc.y > doc.page.height - 220) doc.addPage();
+    titre('3. Sites de relais proposés');
+    if (!d.sites.length) {
+      para('Aucun site ne répond aux critères retenus pour cette étude.');
+    } else {
+      const colonnes = [['#', 28], ['Site', 150], ['Rôle', 90], ['Alt.', 40], ['Coordonnées', 110], ['Apport', 55]];
+      const xDep = doc.x;
+      let y = doc.y;
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(COULEUR_TEXTE);
+      let x = xDep;
+      for (const [nom, w] of colonnes) { doc.text(nom, x, y, { width: w }); x += w; }
+      y += 14;
+      doc.moveTo(xDep, y - 2).lineTo(xDep + largeurUtile, y - 2).strokeColor('#9aa5b1').lineWidth(0.75).stroke();
+      doc.font('Helvetica').fontSize(8.5);
+      for (const s of d.sites) {
+        if (y > doc.page.height - 90) { doc.addPage(); y = doc.y; }
+        x = xDep;
+        const cellules = [
+          String(s.rang), nomSite(s) + (s.lieuNom ? `\n${s.lieuNom}` : ''), ROLES[s.role] || '—', `${s.alt} m`,
+          `${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`, `+${s.gainKm2} km²\ncumul ${fmtNb(s.totalPct)} %`,
+        ];
+        let hauteurMax = 10;
+        cellules.forEach((t, i) => { const h = doc.heightOfString(t, { width: colonnes[i][1] }); if (h > hauteurMax) hauteurMax = h; });
+        cellules.forEach((t, i) => { doc.text(t, x, y, { width: colonnes[i][1] }); x += colonnes[i][1]; });
+        y += hauteurMax + 6;
+      }
+      doc.y = y;
+    }
+
+    // ---- 4 et 5. Limites et rappel secours --------------------------------------------------------------
+    if (doc.y > doc.page.height - 240) doc.addPage();
+    // Encadré simple (fond clair + filet de couleur à gauche), sans dépendre d'une hauteur calculée à l'avance :
+    // le texte s'écrit d'abord normalement (il peut s'étendre sur plusieurs lignes), puis le cadre est tracé autour.
+    const encadre = (titreCourt, texte, couleur) => {
+      doc.moveDown(0.5);
+      const xDep = 50, largeur = largeurUtile, yDep = doc.y;
+      doc.x = xDep + 12;
+      doc.fontSize(9.5).font('Helvetica-Bold').fillColor(couleur).text(titreCourt, xDep + 12, yDep + 8, { width: largeur - 24 });
+      doc.font('Helvetica').fillColor(COULEUR_TEXTE).text(texte, xDep + 12, doc.y + 2, { width: largeur - 24 });
+      const yFin = doc.y + 8;
+      doc.rect(xDep, yDep, largeur, yFin - yDep).lineWidth(1).stroke(couleur);
+      doc.rect(xDep, yDep, 4, yFin - yDep).fill(couleur);
+      doc.x = xDep;
+      doc.y = yFin + 10;
+    };
+    encadre('Attention', "Étude automatique basée sur un modèle numérique de terrain public — à valider par un test de terrain avant toute installation. Le taux de couverture donné ci-dessus est un indicateur, pas une garantie : la végétation et le bâti ne sont pas finement modélisés, et la précision du relief disponible varie selon les pays.", COULEUR_ALERTE);
+    if (doc.y > doc.page.height - 160) doc.addPage();
+    encadre('Rappel', "Ce réseau radio est un moyen de communication complémentaire pour l'organisation d'un plan d'urgence local : il ne remplace en aucun cas le 112 (numéro d'urgence commun à de nombreux pays) ni le numéro d'urgence local, ni les moyens de secours officiels.", '#9f1239');
+
+    // ---- 6. Budget prévisionnel ----------------------------------------------------------------------------
+    if (doc.y > doc.page.height - 200) doc.addPage();
+    titre('6. Budget prévisionnel (relais)');
+    const budget = lignesBudget(d.sites);
+    if (!budget.length) {
+      para("Aucun relais proposé par cette étude : pas de budget à chiffrer ici.");
+    } else {
+      const colB = [['Poste', 260], ['Qté', 40], ['Prix unitaire', 90], ['Total', 80]];
+      const xDep = doc.x;
+      let y = doc.y;
+      doc.fontSize(9).font('Helvetica-Bold').fillColor(COULEUR_TEXTE);
+      let x = xDep;
+      for (const [nom, w] of colB) { doc.text(nom, x, y, { width: w }); x += w; }
+      y += 14;
+      doc.moveTo(xDep, y - 2).lineTo(xDep + largeurUtile, y - 2).strokeColor('#9aa5b1').lineWidth(0.75).stroke();
+      doc.font('Helvetica').fontSize(9.5);
+      let totalGeneral = 0;
+      for (const l2 of budget) {
+        totalGeneral += l2.total;
+        x = xDep;
+        const cellules = [l2.poste, String(l2.qte), fmtPrix(l2.pu), fmtPrix(l2.total)];
+        let hauteurMax = 12;
+        cellules.forEach((t, i) => { const h = doc.heightOfString(t, { width: colB[i][1] }); if (h > hauteurMax) hauteurMax = h; });
+        cellules.forEach((t, i) => { doc.text(t, x, y, { width: colB[i][1] }); x += colB[i][1]; });
+        y += hauteurMax + 6;
+      }
+      doc.moveTo(xDep, y).lineTo(xDep + largeurUtile, y).strokeColor('#9aa5b1').lineWidth(0.75).stroke();
+      y += 6;
+      doc.font('Helvetica-Bold').fontSize(10).fillColor(COULEUR_TITRE);
+      doc.text('Total général (relais)', xDep, y, { width: colB[0][1] + colB[1][1] });
+      doc.text(fmtPrix(totalGeneral), xDep + colB[0][1] + colB[1][1] + colB[2][1], y, { width: colB[3][1] });
+      y += 16;
+      doc.x = xDep;
+      doc.y = y;
+      doc.font('Helvetica-Oblique').fontSize(8.5).fillColor(COULEUR_DOUX)
+        .text('Prix indicatifs en euros, marché européen en ligne, hors installation et hors intervention en hauteur (mât, pylône, toiture) — à adapter selon le pays et la devise locale.', xDep, y, { width: largeurUtile });
+      doc.x = xDep;
+      doc.moveDown(0.5);
+      // Distinction investissement / fonctionnement : le montant ci-dessus est un achat unique, pas un abonnement
+      // — point important pour qui chiffre un plan d'urgence local.
+      doc.x = 50;
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(COULEUR_TEXTE)
+        .text("Ce montant correspond à l'investissement initial (achat du matériel). ", 50, doc.y, { width: largeurUtile, continued: true })
+        .font('Helvetica')
+        .text("Le fonctionnement est ensuite à coût zéro : aucun abonnement, aucune licence, aucun frais de communication récurrent — le réseau fonctionne en radio libre (bande ISM 868/915 MHz selon le pays), sans passer par un opérateur téléphonique ou une box internet. Seule la batterie d'un relais est à prévoir en remplacement tous les 3 à 5 ans.");
+      doc.x = 50;
+      doc.moveDown(0.4);
+    }
+    doc.x = 50;
+    para("Ce chiffrage ne porte que sur les relais ci-dessus : le matériel de dotation (terminaux, cartes de poche pour les équipes du plan d'urgence local) n'entre pas dans le périmètre de cette étude de couverture.", { width: largeurUtile });
+
+    doc.fontSize(8).fillColor(COULEUR_DOUX).font('Helvetica')
+      .text('Document produit par la carte live Meshtastic/MeshCore — étude à usage interne du plan d’urgence local.', 50, doc.page.height - 40, { width: largeurUtile, align: 'center' });
+
+    doc.end();
+  });
+}
+
+module.exports = { construireDossierLieu };
