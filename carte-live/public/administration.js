@@ -93,7 +93,7 @@ function resumeModele(m) {
   if (v.enabled != null) t.push(v.enabled ? `voisinage ${dureeCourte(v.updateInterval)}${v.transmitOverLora ? ' sur LoRa' : ''}` : 'sans voisinage');
   if (te.deviceTelemetryEnabled != null || te.deviceUpdateInterval != null) t.push(te.deviceTelemetryEnabled === false ? 'sans télémétrie' : `télémétrie ${dureeCourte(te.deviceUpdateInterval)}`);
   if (m.favoris) t.push('favoris des routeurs voisins');
-  return t.join(' · ');
+  return t.map((x) => tr(x)).join(' · ');
 }
 async function ficheModeles(prerempli) {
   $('#fiche').hidden = false;
@@ -169,11 +169,11 @@ function editerModele(m, note = '') {
       <label>Autoriser MQTT <select name="configOkToMqtt">${oui(l.configOkToMqtt)}</select></label>
       <label>Réception boostée <select name="sx126xRxBoostedGain">${oui(l.sx126xRxBoostedGain)}</select></label></div>
     <h4>Position</h4><div class="grille-edit">
-      <label>Toutes les <select name="positionBroadcastSecs">${dur([[900, '15 min'], [1800, '30 min'], [3600, '1 h'], [10800, '3 h'], [21600, '6 h'], [43200, '12 h'], [86400, '24 h']], p.positionBroadcastSecs)}</select></label>
+      <label>Toutes les <select name="positionBroadcastSecs">${dur([[900, '15 min (canal privé)'], [1800, '30 min (canal privé)'], [3600, '1 h'], [10800, '3 h'], [21600, '6 h'], [43200, '12 h'], [86400, '24 h']], p.positionBroadcastSecs)}</select></label>
       <label>Position intelligente <select name="positionBroadcastSmartEnabled">${oui(p.positionBroadcastSmartEnabled)}</select></label></div>
     <h4>Voisinage et télémétrie</h4><div class="grille-edit">
       <label>Voisinage <select name="voisinage"><option value="">inchangé</option><option value="off" ${v.enabled === false ? 'selected' : ''}>désactivé</option>${[[21600, true, 'toutes les 6 h, sur LoRa'], [43200, true, 'toutes les 12 h, sur LoRa'], [14400, false, 'toutes les 4 h, sans LoRa (passerelle MQTT)'], [21600, false, 'toutes les 6 h, sans LoRa']].map(([s, lo, txt]) => `<option value="${s}-${lo ? 1 : 0}" ${v.enabled && v.updateInterval === s && !!v.transmitOverLora === lo ? 'selected' : ''}>${txt}</option>`).join('')}</select></label>
-      <label>Télémétrie <select name="telemetrie"><option value="">inchangé</option><option value="off" ${t.deviceTelemetryEnabled === false ? 'selected' : ''}>désactivée</option>${[[1800, '30 min'], [3600, '1 h'], [10800, '3 h']].map(([s, txt]) => `<option value="${s}" ${t.deviceTelemetryEnabled !== false && t.deviceUpdateInterval === s ? 'selected' : ''}>toutes les ${txt}</option>`).join('')}</select></label>
+      <label>Télémétrie <select name="telemetrie"><option value="">inchangé</option><option value="off" ${t.deviceTelemetryEnabled === false ? 'selected' : ''}>désactivée</option>${[[1800, '30 min'], [3600, '1 h'], [10800, '3 h'], [43200, '12 h']].map(([s, txt]) => `<option value="${s}" ${t.deviceTelemetryEnabled !== false && t.deviceUpdateInterval === s ? 'selected' : ''}>toutes les ${txt}</option>`).join('')}</select></label>
       <label class="case"><input type="checkbox" name="favoris" ${m.favoris ? 'checked' : ''}> Poser aussi les favoris des routeurs voisins</label></div>
     <div class="actions-prop"><button type="submit" class="principal">Enregistrer le modèle</button><button type="button" id="mod-annuler">Annuler</button></div>
   </form>`;
@@ -337,7 +337,7 @@ async function formulaireAction(act) {
       <label>Clé <select name="typeCle"><option value="defaut">Clé publique par défaut (AQ==)</option><option value="aleatoire">Nouvelle clé aléatoire (AES-256)</option><option value="saisie">Saisir une clé base64…</option></select></label>
       <label class="cle-saisie" hidden>Clé base64 <input name="psk" placeholder="ex. 1PG7OiApB1nwvP+rz05pAQ=="></label>
       <label>Précision de la position sur ce canal <select name="precision">
-        ${[[32, 'précise'], [19, '≈ 45 m'], [18, '≈ 91 m'], [17, '≈ 182 m'], [16, '≈ 364 m'], [15, '≈ 729 m'], [14, '≈ 1,5 km'], [13, '≈ 2,9 km'], [0, 'pas de position']].map(([v, t]) => `<option value="${v}" ${v === 17 ? 'selected' : ''}>${t}${v && v < 32 ? ` (${v} bits)` : ''}</option>`).join('')}</select></label>
+        ${[[32, 'précise'], [19, '≈ 45 m'], [18, '≈ 91 m'], [17, '≈ 182 m'], [16, '≈ 364 m'], [15, '≈ 729 m'], [14, '≈ 1,5 km'], [13, '≈ 2,9 km'], [0, 'pas de position']].map(([v, t]) => `<option value="${v}" ${v === 0 ? 'selected' : ''}>${t}${v && v < 32 ? ` (${v} bits)` : ''}</option>`).join('')}</select></label>
       <label class="case"><input type="checkbox" name="montant"> Envoi vers MQTT (montant)</label>
       <label class="case"><input type="checkbox" name="descendant"> Réception depuis MQTT (descendant)</label>
       <div class="actions-prop"><button type="submit" class="principal">Appliquer à ${gestion.selection.size} nœud(s)</button><button type="button" id="suppr-canal">Supprimer ce canal</button></div>
@@ -377,7 +377,7 @@ async function formulaireAction(act) {
       <label>Rediffusion (rebroadcast) <select name="rebroadcastMode"><option value="">inchangé</option>${(i.rediffusions || []).map((r) => `<option value="${r}">${REDIFFUSION_FR[r] || r}</option>`).join('')}</select></label>
       <label>Nombre de sauts (hop limit) <select name="hopLimit"><option value="">inchangé</option>${[1, 2, 3, 4, 5, 6, 7].map((k) => `<option value="${k}">${k}${k === 3 ? ' (conseillé)' : ''}</option>`).join('')}</select></label>
       <label>Intervalle des positions (s) <input name="positionBroadcastSecs" type="number" min="0" placeholder="inchangé"></label>
-      <label>Intervalle des infos nœud (s) <input name="nodeInfoBroadcastSecs" type="number" min="0" placeholder="inchangé"></label>
+      <label>Intervalle des infos nœud (s) <input name="nodeInfoBroadcastSecs" type="number" min="3600" placeholder="inchangé"></label>
       <label>Module Voisinage (NeighborInfo) <select name="voisinage"><option value="">inchangé</option><option value="lora-21600">activé, toutes les 6 h, aussi sur LoRa (conseillé pour les relais)</option><option value="lora-43200">activé, toutes les 12 h, aussi sur LoRa</option><option value="mqtt-14400">activé, toutes les 4 h, sans LoRa (passerelles MQTT)</option><option value="off">désactivé</option></select></label>
       <div class="actions-prop"><button type="submit" class="principal">Appliquer à ${gestion.selection.size} nœud(s)</button></div>${pied}</form>`;
     $('#f-act').onsubmit = async (e) => {
@@ -506,7 +506,7 @@ async function editeurReglages(num) {
     return `<tr data-canal="${k}" class="${c ? '' : 'vide-canal'}"><td>${k}${k === 0 ? '<br><small>principal</small>' : ''}</td>
       <td><input name="nom" maxlength="11" value="${esc(c ? c.nom || '' : '')}" placeholder="${k === 0 ? 'nom du preset' : c ? '' : '(libre)'}"></td>
       <td><input name="psk" class="mono" value="${esc(c ? c.psk || '' : 'AQ==')}" title="Clé en base64 : AQ== = clé par défaut"></td>
-      <td><select name="precision">${PRECISIONS.map(([v, t]) => `<option value="${v}" ${(c ? c.precision || 0 : 17) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><select name="precision">${PRECISIONS.map(([v, t]) => `<option value="${v}" ${(c ? c.precision || 0 : 0) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td><input type="checkbox" name="montant" ${c && c.montant ? 'checked' : ''}></td><td><input type="checkbox" name="descendant" ${c && c.descendant ? 'checked' : ''}></td>
       <td>${k > 0 && c && k === dernierCanal ? '<input type="checkbox" name="supprimer" title="Supprimer ce canal (seul le dernier peut l’être, pour ne pas laisser de trou)">' : ''}</td></tr>`;
   };
@@ -524,7 +524,7 @@ async function editeurReglages(num) {
       <h4>Appareil</h4><div class="grille-edit">
         <label>Rôle <select name="role">${opt(i.roles, d.role, ROLES_FR_ADMIN)}</select></label>
         <label>Rediffusion <select name="rebroadcastMode">${opt(i.rediffusions || [], d.rebroadcastMode, REDIFFUSION_FR)}</select></label>
-        <label>Infos nœud toutes les (s) <input name="nodeInfoBroadcastSecs" type="number" min="0" value="${d.nodeInfoBroadcastSecs || 0}"></label></div>
+        <label>Infos nœud toutes les (s) <input name="nodeInfoBroadcastSecs" type="number" min="3600" value="${d.nodeInfoBroadcastSecs || 10800}"></label></div>
       <h4>LoRa</h4><div class="grille-edit">
         <label>Région <select name="region">${opt(i.regions || [lo.region], lo.region)}</select></label>
         <label>Preset <select name="modemPreset">${opt(i.presets, lo.modemPreset)}</select></label>
@@ -1024,7 +1024,7 @@ async function rendreReglages() {
         <label>Mot de passe MQTT <input name="mqttMotDePasse" type="password" placeholder="${r.mqtt.motDePasseDefini ? '•••••• (inchangé)' : ''}" autocomplete="new-password"></label>
         <label>Sujets supplémentaires <input name="mqttSujets" value="${esc(r.mqtt.sujetsSupplementaires)}" placeholder="séparés par des virgules"></label>
         <label>Inscriptions <select name="inscriptions">${[['validation', 'Sur validation de l’admin'], ['ouvertes', 'Ouvertes à tous'], ['fermees', 'Fermées']].map(([v, l]) => `<option value="${v}" ${r.inscriptions === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label>Positions publiques <select name="precisionPublique">${[[3, 'Arrondies à ≈ 100 m'], [2, 'Arrondies à ≈ 1 km'], [4, 'Arrondies à ≈ 10 m'], [-1, 'Exactes']].map(([v, l]) => `<option value="${v}" ${r.precisionPublique === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Positions publiques <select name="precisionPublique">${[[2, 'Arrondies à ≈ 1 km (conseillé)'], [3, 'Arrondies à ≈ 100 m'], [4, 'Arrondies à ≈ 10 m'], [-1, 'Exactes']].map(([v, l]) => `<option value="${v}" ${r.precisionPublique === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Conservation (jours) <input name="retentionJours" type="number" min="1" max="90" value="${r.retentionJours}"></label>
         <label class="large-col">Canaux à déchiffrer <textarea name="canaux" rows="5">${esc(r.canaux)}</textarea><small>Un canal par ligne : nom=clé en base64${r.depuisPage && r.depuisPage.canaux ? ' · réglés ici, ils remplacent CANAUX du .env <button type="button" class="mini" data-revenir-env="canaux">Revenir au .env</button>' : ' · lus dans le .env tant qu’ils ne sont pas changés ici'}</small></label>
       </div>

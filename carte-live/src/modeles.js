@@ -7,6 +7,7 @@ const fs = require('fs');
 const { ecrireSur, lireJson } = require('./fichiers');
 const path = require('path');
 const yaml = require('js-yaml');
+const { MIN_NODEINFO, MIN_VOISINAGE, minTelemetrie } = require('./limites-firmware');
 
 // Réglages qu'un modèle peut contenir (mêmes noms que la configuration Meshtastic, en camelCase)
 const SCHEMA = {
@@ -17,32 +18,34 @@ const SCHEMA = {
   telemetrie: ['deviceUpdateInterval', 'deviceTelemetryEnabled'],
 };
 
+// Aucun modèle intégré ne touche à « OK to MQTT » (configOkToMqtt) : c'est l'accord du propriétaire du nœud, désactivé
+// d'origine par le firmware. Les intervalles respectent ses minimums (voir limites-firmware.js).
 const INTEGRES = [
   {
     id: 'point-haut', nom: 'Relais point haut', integre: true,
-    description: 'ROUTER sur un site haut et dégagé, alimenté en continu : relaie en priorité, position fixe peu fréquente, voisinage publié sur LoRa.',
+    description: 'ROUTER sur un site haut et dégagé, alimenté en continu : relaie en priorité, position fixe peu fréquente, voisinage publié sur LoRa (hors canal public par défaut, où le firmware le bloque).',
     device: { role: 'ROUTER', rebroadcastMode: 'ALL', nodeInfoBroadcastSecs: 10800 },
-    lora: { hopLimit: 3, configOkToMqtt: true, sx126xRxBoostedGain: true },
+    lora: { hopLimit: 3, sx126xRxBoostedGain: true },
     position: { positionBroadcastSecs: 43200, positionBroadcastSmartEnabled: false },
     voisinage: { enabled: true, updateInterval: 21600, transmitOverLora: true },
-    telemetrie: { deviceUpdateInterval: 3600, deviceTelemetryEnabled: true },
+    telemetrie: { deviceUpdateInterval: 43200, deviceTelemetryEnabled: true },
     favoris: true,
   },
   {
     id: 'comblement', nom: 'Relais de comblement', integre: true,
     description: 'ROUTER_LATE pour un site indispensable qui ne voit pas les routeurs (fond de vallée, derrière une crête). Il réémet tout : à réserver aux sites qui en ont vraiment besoin.',
     device: { role: 'ROUTER_LATE', rebroadcastMode: 'ALL', nodeInfoBroadcastSecs: 10800 },
-    lora: { hopLimit: 3, configOkToMqtt: true, sx126xRxBoostedGain: true },
+    lora: { hopLimit: 3, sx126xRxBoostedGain: true },
     position: { positionBroadcastSecs: 43200, positionBroadcastSmartEnabled: false },
     voisinage: { enabled: true, updateInterval: 21600, transmitOverLora: true },
-    telemetrie: { deviceUpdateInterval: 3600, deviceTelemetryEnabled: true },
+    telemetrie: { deviceUpdateInterval: 43200, deviceTelemetryEnabled: true },
     favoris: true,
   },
   {
     id: 'toit', nom: 'Base sur toit', integre: true,
     description: 'CLIENT_BASE pour un module de toit à la maison : relaie en priorité pour vos nœuds favoris, sinon se comporte en client. Mettre en favoris les routeurs voisins.',
     device: { role: 'CLIENT_BASE', rebroadcastMode: 'ALL', nodeInfoBroadcastSecs: 10800 },
-    lora: { hopLimit: 3, configOkToMqtt: true, sx126xRxBoostedGain: true },
+    lora: { hopLimit: 3, sx126xRxBoostedGain: true },
     position: { positionBroadcastSecs: 21600, positionBroadcastSmartEnabled: false },
     voisinage: { enabled: true, updateInterval: 21600, transmitOverLora: true },
     telemetrie: { deviceUpdateInterval: 3600, deviceTelemetryEnabled: true },
@@ -52,8 +55,8 @@ const INTEGRES = [
     id: 'mobile', nom: 'Mobile (portable, voiture)', integre: true,
     description: 'CLIENT qui se déplace : position intelligente (envoyée quand il bouge), pas de voisinage.',
     device: { role: 'CLIENT', rebroadcastMode: 'ALL', nodeInfoBroadcastSecs: 10800 },
-    lora: { hopLimit: 3, configOkToMqtt: true },
-    position: { positionBroadcastSecs: 900, positionBroadcastSmartEnabled: true },
+    lora: { hopLimit: 3 },
+    position: { positionBroadcastSecs: 3600, positionBroadcastSmartEnabled: true },
     voisinage: { enabled: false },
     telemetrie: { deviceUpdateInterval: 1800, deviceTelemetryEnabled: true },
     favoris: false,
@@ -62,7 +65,7 @@ const INTEGRES = [
     id: 'client-fixe', nom: 'Client fixe', integre: true,
     description: 'CLIENT immobile (maison, bureau) : position et télémétrie toutes les heures, pas de voisinage.',
     device: { role: 'CLIENT', rebroadcastMode: 'ALL', nodeInfoBroadcastSecs: 10800 },
-    lora: { hopLimit: 3, configOkToMqtt: true },
+    lora: { hopLimit: 3 },
     position: { positionBroadcastSecs: 3600, positionBroadcastSmartEnabled: false },
     voisinage: { enabled: false },
     telemetrie: { deviceUpdateInterval: 3600, deviceTelemetryEnabled: true },
@@ -86,7 +89,7 @@ function nettoyer(m, { ROLES = [], REDIFFUSIONS = [] } = {}) {
     r.device = {};
     if (d.role != null) { if (ROLES.length && !ROLES.includes(d.role)) throw new Error(`Rôle inconnu : ${d.role}`); r.device.role = d.role; }
     if (d.rebroadcastMode != null) { if (REDIFFUSIONS.length && !REDIFFUSIONS.includes(d.rebroadcastMode)) throw new Error(`Mode de rediffusion inconnu : ${d.rebroadcastMode}`); r.device.rebroadcastMode = d.rebroadcastMode; }
-    if (d.nodeInfoBroadcastSecs != null) r.device.nodeInfoBroadcastSecs = ent(d.nodeInfoBroadcastSecs, 0, 86400 * 7, 'Infos nœud');
+    if (d.nodeInfoBroadcastSecs != null) r.device.nodeInfoBroadcastSecs = ent(d.nodeInfoBroadcastSecs, MIN_NODEINFO, 86400 * 7, 'Infos nœud');
   }
   const l = m.lora || {};
   if (l.hopLimit != null || l.configOkToMqtt != null || l.sx126xRxBoostedGain != null) {
@@ -105,14 +108,14 @@ function nettoyer(m, { ROLES = [], REDIFFUSIONS = [] } = {}) {
   if (v.enabled != null) {
     r.voisinage = { enabled: !!v.enabled };
     if (v.enabled) {
-      r.voisinage.updateInterval = Math.max(14400, ent(v.updateInterval ?? 21600, 0, 86400 * 7, 'Intervalle du voisinage'));
+      r.voisinage.updateInterval = Math.max(MIN_VOISINAGE, ent(v.updateInterval ?? 21600, 0, 86400 * 7, 'Intervalle du voisinage'));
       r.voisinage.transmitOverLora = !!v.transmitOverLora;
     }
   }
   const t = m.telemetrie || {};
   if (t.deviceUpdateInterval != null || t.deviceTelemetryEnabled != null) {
     r.telemetrie = {};
-    if (t.deviceUpdateInterval != null) { const n = ent(t.deviceUpdateInterval, 0, 86400 * 7, 'Intervalle de télémétrie'); r.telemetrie.deviceUpdateInterval = n && n < 900 ? 900 : n; }
+    if (t.deviceUpdateInterval != null) { const n = ent(t.deviceUpdateInterval, 0, 86400 * 7, 'Intervalle de télémétrie'); r.telemetrie.deviceUpdateInterval = n && n < minTelemetrie(d.role) ? minTelemetrie(d.role) : n; }
     if (t.deviceTelemetryEnabled != null) r.telemetrie.deviceTelemetryEnabled = !!t.deviceTelemetryEnabled;
   }
   return r;

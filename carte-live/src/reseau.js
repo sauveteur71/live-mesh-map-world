@@ -3,6 +3,7 @@
 
 const { idNoeud } = require('./decodeur');
 const signature = require('./signature');
+const { creerConfidentialite } = require('./confidentialite');
 const { porteePlausibleKm } = require('./portee-presets');
 const { estimerAutonomie } = require('./autonomie');
 
@@ -38,6 +39,7 @@ function distanceKm(a, b) {
 function creerReseau(stockage, config, presetActuel = () => config.reseauPreset || 'LONG_FAST') {
   const { q } = stockage;
   const s = config.seuils;
+  const confidentialite = creerConfidentialite({ db: stockage.db, config });
   const alertesActives = new Map(); // clé -> alerte (avec date de début)
 
   function estSurveille(n) {
@@ -136,6 +138,8 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
     stockage.transaction(() => {
       stockage.assurerNoeud(evt.de, heure);
       q.vu.run({ num: evt.de, heure, sauts: evt.sauts, snr: evt.sauts === 0 ? evt.snr : null, rssi: evt.sauts === 0 ? evt.rssi : null });
+
+      if (evt.okMqtt != null) { const v = evt.okMqtt ? 1 : 0; if (q.okMqtt.run(v, evt.de, v).changes) confidentialite.oublierCache(); }
 
       const gw = evt.numPasserelle;
       if (gw != null) {
@@ -270,7 +274,7 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
   function vueTrame(t, admin) {
     const dec = config.precisionPublique;
     if (admin || dec < 0 || !t || (t.port !== 'position' && t.port !== 'mapreport')) return t;
-    if (estSurveille(q.noeud.get(t.de))) return t;
+    if (confidentialite.positionExacte(q.noeud.get(t.de))) return t;
     const r = { ...t };
     if (typeof r.resume === 'string') {
       r.resume = r.resume.replace(/^(-?\d+\.\d+), (-?\d+\.\d+)/, (_, a, b) => `${arrondir(+a, dec).toFixed(dec)}, ${arrondir(+b, dec).toFixed(dec)}`);
@@ -288,7 +292,8 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
 
   function vueNoeud(n, admin, maintenant = Date.now()) {
     const infra = estSurveille(n);
-    const dec = admin || infra ? -1 : config.precisionPublique;
+    const exacte = confidentialite.positionExacte(n) || config.precisionPublique < 0;
+    const dec = admin || exacte ? -1 : config.precisionPublique;
     return {
       num: n.num,
       id: n.id || idNoeud(n.num),
@@ -326,6 +331,7 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
       dernierVuPasserelle: n.dernier_vu_passerelle,
       statsLocales: n.stats_locales ? JSON.parse(n.stats_locales) : null,
       infrastructure: infra,
+      positionExacte: admin || exacte, // sinon arrondie : la fiche l'annonce comme approximative
       statut: statut(n, maintenant),
     };
   }
@@ -482,9 +488,13 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
   const qSupprimes = stockage.db.prepare('SELECT num FROM noeuds_supprimes WHERE heure >= ?');
   function noeudsDepuis(depuis, admin) {
     const maintenant = Date.now();
-    const noeuds = qDepuis.all(depuis).map((n) => vueNoeud(n, admin, maintenant));
+    const lignes = qDepuis.all(depuis);
+    // Visiteur sans compte : un nœud qui vient de refuser l'envoi vers MQTT quitte sa carte
+    const caches = admin ? [] : lignes.filter((n) => confidentialite.estMasque(n.num)).map((n) => n.num);
+    const horsVue = new Set(caches);
+    const noeuds = lignes.filter((n) => !horsVue.has(n.num)).map((n) => vueNoeud(n, admin, maintenant));
     const presents = new Set(noeuds.map((n) => n.num));
-    return { noeuds, supprimes: qSupprimes.all(depuis).map((r) => r.num).filter((num) => !presents.has(num)) };
+    return { noeuds, supprimes: [...qSupprimes.all(depuis).map((r) => r.num).filter((num) => !presents.has(num)), ...caches] };
   }
 
   function liens(depuisMs) {
@@ -537,7 +547,7 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
       autonomie: n.batterie != null && n.batterie <= 100
         ? estimerAutonomie(q.histoTelemetrieNoeud.all(num, maintenant - 7 * 86400000).filter((t) => t.batterie != null), { maintenant })
         : { jours: null, fiable: false, motif: 'secteur' },
-      trajet: admin || estSurveille(n) ? q.histoPositionsNoeud.all(num, depuis) : [],
+      trajet: admin || confidentialite.positionExacte(n) ? q.histoPositionsNoeud.all(num, depuis) : [],
       paquets: q.paquetsNoeud.all(num, 50).map((p) => vueTrame({ ...p, texte: admin ? p.texte : undefined }, admin)),
     };
   }
@@ -566,7 +576,7 @@ function creerReseau(stockage, config, presetActuel = () => config.reseauPreset 
     if (aMettreAJour.length) db.transaction(() => { for (const l of aMettreAJour) maj.run(...l); })();
     return { positions: pos, liens: aMettreAJour.filter((l) => l[1]).length };
   }
-  return { nettoyer, integrer, vueNoeud, vueTrame, calculerAlertes, statistiques, noeudsDepuis, liens, detailNoeud, estSurveille, gpsFiges, ROLES_FR };
+  return { nettoyer, integrer, vueNoeud, vueTrame, calculerAlertes, statistiques, noeudsDepuis, liens, detailNoeud, estSurveille, gpsFiges, ROLES_FR, confidentialite };
 }
 
 function formaterDuree(minutes) {

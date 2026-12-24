@@ -1,4 +1,5 @@
 'use strict';
+const { minPosition, minTelemetrie } = require('./limites-firmware');
 // Contrôle du trafic : nœuds trop bavards (positions, télémétrie, fiches) et paquets réinjectés depuis MQTT.
 // Sert à repérer ce qui encombre le canal radio et à le corriger (programmation à distance, « Ignorer MQTT »).
 
@@ -122,8 +123,8 @@ function creerControleTrafic({ stockage, config, administration }) {
   function correctifs(e) {
     const p = {};
     for (const pb of e.problemes) {
-      if (pb.port === 'position') p.position = { ...(p.position || {}), positionBroadcastSecs: e.fixe ? 43200 : 900, ...(e.fixe ? { positionBroadcastSmartEnabled: false } : {}) };
-      if (pb.port === 'telemetrie') p.telemetrie = { deviceUpdateInterval: 1800 };
+      if (pb.port === 'position') p.position = { ...(p.position || {}), positionBroadcastSecs: e.fixe ? 43200 : minPosition(e.role), ...(e.fixe ? { positionBroadcastSmartEnabled: false } : {}) };
+      if (pb.port === 'telemetrie') p.telemetrie = { deviceUpdateInterval: minTelemetrie(e.role) };
       if (pb.port === 'nodeinfo') p.device = { ...(p.device || {}), nodeInfoBroadcastSecs: 10800 };
     }
     return p;

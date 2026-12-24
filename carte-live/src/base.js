@@ -74,6 +74,7 @@ function ouvrirBase(fichier) {
   ajouter('receptions', 'sujet', 'TEXT');
   ajouter('noeuds', 'cle_publique', 'TEXT');
   ajouter('noeuds', 'licencie', 'INTEGER'); // mode licencié (radioamateur) : pas de chiffrement, indicatif comme nom
+  ajouter('noeuds', 'ok_mqtt', 'INTEGER'); // « OK to MQTT » du propriétaire : 1 accord, 0 refus, NULL pas annoncé
   // Liaison invraisemblable pour la distance réelle entre les deux nœuds et le preset radio (voir reseau.js,
   // evaluerLien) : probable pont MQTT distant réémis localement en LoRa. Gardée mais signalée, jamais masquée.
   ajouter('liens', 'distance_km', 'REAL');
@@ -173,6 +174,7 @@ function creerStockage(fichier) {
           distance_km = excluded.distance_km, suspect = excluded.suspect`),
     noeuds: lectureRapide(db.prepare('SELECT * FROM noeuds ORDER BY dernier_vu DESC')),
     licencie: db.prepare('UPDATE noeuds SET licencie = ? WHERE num = ?'),
+    okMqtt: db.prepare('UPDATE noeuds SET ok_mqtt = ? WHERE num = ? AND ok_mqtt IS NOT ?'),
     clePublique: db.prepare('UPDATE noeuds SET cle_publique = ? WHERE num = ? AND cle_publique IS NOT ?'),
     liens: db.prepare('SELECT * FROM liens WHERE dernier_vu >= ?'),
     paquetsRecents: db.prepare(`SELECT p.*, (SELECT json_group_array(json_object('passerelle', r.passerelle, 'snr', r.snr, 'rssi', r.rssi, 'sauts', r.sauts))

@@ -8,6 +8,8 @@
 // réseau) : elle est testée seule (voir tests/provisionnement.js). L'orchestration (connexion série, tâches de
 // fond, relecture) reste dans src/server.js, qui réutilise administration.js et modeles.js sans rien dupliquer.
 
+const { ajuster, canalParDefaut } = require('./limites-firmware');
+
 // Version de firmware « 2.7.26.54e0d8d » → [2, 7, 26] (même convention que administration.js et maintenance.js)
 function versionNum(v) {
   const m = /(\d+)\.(\d+)\.(\d+)/.exec(String(v || ''));
@@ -41,8 +43,10 @@ function construireParams(modeles, modeleId, base) {
   if (!base.preset) throw new Error('Preset réseau manquant');
   const canal = base.canal && base.canal.nom ? base.canal : { nom: 'LongFast', cle: 'AQ==' };
   const params = modeles.versParams(modeleId); // { device, lora, position, voisinage, telemetrie, modele }
+  // Canal public par défaut : intervalles relevés aux minimums du firmware, voisinage sans LoRa
+  const { reglages } = ajuster(params, { role: (params.device || {}).role, canalDefaut: canalParDefaut(canal.nom, canal.cle) });
   return {
-    ...params,
+    ...reglages,
     lora: { ...(params.lora || {}), region: base.region, modemPreset: base.preset },
     canaux: [{ index: 0, nom: canal.nom, psk: canal.cle, montant: false, descendant: false, precision: 0 }],
     confirmation: 'CANAL 0',

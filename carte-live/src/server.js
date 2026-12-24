@@ -229,10 +229,18 @@ function nettoyerDemo(v, cle = '', prof = 0) {
   return v;
 }
 app.use((req, res, next) => {
-  if (req.method !== 'GET' || req.get('X-Demo') !== '1' || utilisateur(req) || !DEMO_LECTURE.some((r) => r.test(req.path))) return next();
+  if (!config.confidentialite.demoPublique || req.method !== 'GET' || req.get('X-Demo') !== '1' || utilisateur(req) || !DEMO_LECTURE.some((r) => r.test(req.path))) return next();
   req.demoLecture = true;
   const json = res.json.bind(res);
   res.json = (b) => json(nettoyerDemo(b));
+  next();
+});
+// ---- Visiteur sans compte : nœuds dont le propriétaire refuse MQTT retirés, positions arrondies (confidentialite.js)
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/') || utilisateur(req)) return next();
+  if (reseau.confidentialite.viseMasque(req)) return res.status(404).json({ erreur: 'Nœud inconnu' });
+  const json = res.json.bind(res);
+  res.json = (b) => { const v = reseau.confidentialite.pourPublic(b); return v === undefined && b !== undefined ? res.status(404) && json({ erreur: 'Nœud inconnu' }) : json(v); };
   next();
 });
 app.use((req, res, next) => {
@@ -356,6 +364,7 @@ app.get('/api/config', (req, res) => {
     passerelle: !!(passerelle && passerelle.active()),
     passerelleDispo: !!passerelle,
     precisionPublique: config.precisionPublique,
+    demoPublique: config.confidentialite.demoPublique,
   });
 });
 
@@ -376,7 +385,7 @@ app.get('/api/noeuds', (req, res) => {
   const k = admin ? 'membre' : 'public';
   let c = cacheNoeuds[k];
   if (!c || maintenant - c.heure > 10000) {
-    const corps = Buffer.from(JSON.stringify(stockage.q.noeuds.all().map((n) => reseau.vueNoeud(n, admin, maintenant))));
+    const corps = Buffer.from(JSON.stringify(stockage.q.noeuds.all().filter((n) => admin || !reseau.confidentialite.estMasque(n.num)).map((n) => reseau.vueNoeud(n, admin, maintenant))));
     // Version gzip gardée avec la liste : compressée une fois toutes les 10 s au lieu d'une fois par navigateur
     const gz = corps.length > 1024 ? zlib.gzipSync(corps, { level: 5 }) : null;
     c = cacheNoeuds[k] = { heure: maintenant, corps, gz, etag: `W/"${corps.length.toString(16)}-${crypto.createHash('sha1').update(corps).digest('base64').slice(0, 20)}"` };
@@ -462,7 +471,11 @@ const mesures = () => couvMesuree || (couvMesuree = creerCouvertureMesuree(stock
 app.get('/api/couverture-mesuree', (req, res) => {
   const jours = Math.min(Math.max(Number(req.query.jours) || 7, 1), config.retentionJours);
   const noeud = req.query.noeud ? Number(req.query.noeud) >>> 0 : null;
-  res.json(mesures().calculer({ jours, noeud }));
+  if (utilisateur(req)) return res.json(mesures().calculer({ jours, noeud }));
+  // Sans compte : pas de suivi d'un particulier (seuls les relais à position publique peuvent être demandés un par un)
+  const c = reseau.confidentialite;
+  if (noeud != null && !c.positionExacte(stockage.q.noeud.get(noeud))) return res.status(401).json({ erreur: 'Connexion requise' });
+  res.json(mesures().calculer({ jours, noeud, confidentialite: c }));
 });
 
 // Liaisons à sens unique, déséquilibrées, et nœuds que personne n'entend
@@ -3678,9 +3691,10 @@ function diffuser(message) {
     else {
       if (pub === null) {
         const vue = message.genre === 'etat' && message.alertes ? { ...message, alertes: alertesPubliques(message.alertes) } : message;
-        pub = JSON.stringify(reseau.vueTrame(vue.texte !== undefined ? { ...vue, texte: undefined } : vue, false));
+        const propre = reseau.confidentialite.pourPublic(reseau.vueTrame(vue.texte !== undefined ? { ...vue, texte: undefined } : vue, false));
+        pub = propre === undefined ? '' : JSON.stringify(propre); // paquet d'un nœud masqué : rien vers le public
       }
-      ws.send(pub);
+      if (pub) ws.send(pub);
     }
   }
   noterTache(message.genre === 'etat' || message.genre === 'mc-etat' ? 'diffusion de l’état aux navigateurs' : 'diffusion d’un paquet aux navigateurs', performance.now() - t0);
@@ -5307,7 +5321,7 @@ app.get('/fiche-papier', async (req, res) => {
   // Nœuds Meshtastic connus (vue publique : positions des particuliers arrondies, jamais de canal ni de message)
   const nomRole = (n) => `${e(n.nomLong || n.nomCourt || n.id)}${n.infrastructure ? ' <span class="relais">relais</span>' : ''}`;
   const posTxt = (n) => (n.lat == null || n.lon == null ? '–' : `${n.lat.toFixed(config.precisionPublique < 0 ? 5 : config.precisionPublique)}, ${n.lon.toFixed(config.precisionPublique < 0 ? 5 : config.precisionPublique)}`);
-  const mt = stockage.q.noeuds.all().map((n) => reseau.vueNoeud(n, false, maintenant)).sort((a, b) => (b.dernierVu || 0) - (a.dernierVu || 0));
+  const mt = stockage.q.noeuds.all().filter((n) => !reseau.confidentialite.estMasque(n.num)).map((n) => reseau.vueNoeud(n, false, maintenant)).sort((a, b) => (b.dernierVu || 0) - (a.dernierVu || 0));
   const LIMITE = 400;
   const mtTronque = mt.length > LIMITE;
   const lignesMt = mt.slice(0, LIMITE).map((n) => [nomRole(n), e(n.roleFr), n.statut, posTxt(n), n.dernierVu ? h(n.dernierVu) : '–']);

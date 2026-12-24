@@ -1,4 +1,5 @@
 'use strict';
+const limites = require('./limites-firmware');
 // Administration des nœuds Meshtastic par LoRa, à travers le module connecté en TCP.
 // Messages AdminMessage (port 6) chiffrés PKI : le nœud distant doit avoir la clé publique du module
 // dans « Sécurité > Clé d'administration ». Chaque modification utilise la clé de session (session_passkey)
@@ -399,11 +400,12 @@ function creerAdministration(radio, stockage) {
     return { conforme: !ecarts.length, ecarts };
   }
 
-  const precisionValide = (v) => {
-    if (v === undefined || v === null || v === '') return 17;
+  // Sans précision choisie : pas de position. Sur un canal à clé publique, jamais plus fin que ce que le firmware émet.
+  const precisionValide = (v, cle) => {
+    if (v === undefined || v === null || v === '') return 0;
     const n = Number(v);
     if (!Number.isInteger(n) || !(n === 0 || n === 32 || (n >= 10 && n <= 19))) throw new Error('Précision de position invalide');
-    return n;
+    return limites.clePublique(cle) ? Math.min(n, limites.PRECISION_MAX_PUBLIQUE) : n;
   };
   const CONFIRMATION_PRINCIPAL = 'CANAL 0';
 
@@ -416,7 +418,7 @@ function creerAdministration(radio, stockage) {
       name: String(p.nom || '').slice(0, 11),
       psk: Buffer.from(p.psk || 'AQ==', 'base64'),
       uplinkEnabled: !!p.montant, downlinkEnabled: !!p.descendant,
-      moduleSettings: { positionPrecision: precisionValide(p.precision) },
+      moduleSettings: { positionPrecision: precisionValide(p.precision, p.psk || 'AQ==') },
     };
     await admin(dest, { setChannel: { index, role: p.role === 'DISABLED' ? 0 : 2, settings } }, { reponse: false });
   }
@@ -449,7 +451,7 @@ function creerAdministration(radio, stockage) {
     const settings = {
       name: nom, psk, id: (actuel.settings && actuel.settings.id) || 0,
       uplinkEnabled: !!p.montant, downlinkEnabled: !!p.descendant,
-      moduleSettings: { positionPrecision: precisionValide(p.precision) },
+      moduleSettings: { positionPrecision: precisionValide(p.precision, p.psk || 'AQ==') },
     };
 
     // 3. Écriture
@@ -497,7 +499,7 @@ function creerAdministration(radio, stockage) {
 
   // Modifie quelques champs d'une section de configuration : la section complète est relue puis renvoyée
   const CHAMPS = {
-    device: { role: (v) => { if (!(v in ROLES_ENUM)) throw new Error('Rôle inconnu'); return ROLES_ENUM[v]; }, nodeInfoBroadcastSecs: (v) => entier(v, 0, 86400 * 7), rebroadcastMode: (v) => { if (!(v in REDIFFUSION_ENUM)) throw new Error('Mode de rediffusion inconnu'); return REDIFFUSION_ENUM[v]; } },
+    device: { role: (v) => { if (!(v in ROLES_ENUM)) throw new Error('Rôle inconnu'); return ROLES_ENUM[v]; }, nodeInfoBroadcastSecs: (v) => entier(v, limites.MIN_NODEINFO, 86400 * 7), rebroadcastMode: (v) => { if (!(v in REDIFFUSION_ENUM)) throw new Error('Mode de rediffusion inconnu'); return REDIFFUSION_ENUM[v]; } },
     lora: {
       hopLimit: (v) => entier(v, 1, 7), modemPreset: (v) => { if (!(v in PRESETS_ENUM)) throw new Error('Preset inconnu'); return PRESETS_ENUM[v]; }, txPower: (v) => entier(v, 0, 30), txEnabled: (v) => !!v,
       region: (v) => { if (!(v in REGIONS_ENUM) || v === 'UNSET') throw new Error('Région inconnue'); return REGIONS_ENUM[v]; },
@@ -524,7 +526,7 @@ function creerAdministration(radio, stockage) {
   // Module Télémétrie : intervalle des mesures de l'appareil, envoi sur le maillage (désactivé par défaut en 2.8 sur canal public)
   function valeursTelemetrie(v) {
     const r = {};
-    if ('deviceUpdateInterval' in v) { const n = Number(v.deviceUpdateInterval); if (!Number.isInteger(n) || !(n === 0 || (n >= 900 && n <= 86400 * 7))) throw new Error('Intervalle de télémétrie : 0 (défaut) ou de 15 min (900 s) à 7 jours'); r.deviceUpdateInterval = n; }
+    if ('deviceUpdateInterval' in v) { const n = Number(v.deviceUpdateInterval); if (!Number.isInteger(n) || !(n === 0 || (n >= 1800 && n <= 86400 * 7))) throw new Error('Intervalle de télémétrie : 0 (défaut) ou de 30 min (1800 s) à 7 jours'); r.deviceUpdateInterval = n; }
     if ('deviceTelemetryEnabled' in v) r.deviceTelemetryEnabled = !!v.deviceTelemetryEnabled;
     return r;
   }
@@ -559,11 +561,26 @@ function creerAdministration(radio, stockage) {
     await admin(dest, { setConfig: { [section]: { ...actuel, ...valeurs } } }, { reponse: false });
   }
 
+  // Valeurs relevées aux minimums du firmware avant l'envoi : sinon le nœud les change en silence et la relecture de
+  // contrôle conclut à tort à un échec. Les canaux viennent de la demande (canal 0) ou de la dernière lecture du nœud.
+  function respecterFirmware(dest, p, journalTache) {
+    const lu = lectures.get(dest) || {};
+    const role = (p.device && p.device.role) || (lu.device && lu.device.role) || null;
+    const c0 = (Array.isArray(p.canaux) ? p.canaux : []).find((c) => Number(c.index) === 0);
+    const lus = (lu.canauxBruts || []).filter((c) => c && c.role !== 'DISABLED' && c.settings);
+    const canalDefaut = c0 && !c0.supprimer ? limites.canalParDefaut(c0.nom, c0.psk || 'AQ==')
+      : lus.length ? lus.some((c) => limites.canalParDefaut(c.settings.name, c.settings.psk)) : null;
+    const { reglages, avis } = limites.ajuster(p, { role, canalDefaut });
+    for (const a of avis) journalTache(a);
+    return reglages;
+  }
+
   // ---- Modification groupée (éditeur de réglages) ---------------------------------------------
   // Tout est envoyé dans une transaction (begin/commit edit settings) : un seul enregistrement, un seul redémarrage.
   async function modifier(dest, p, journalTache) {
     dest = dest >>> 0;
     const local = dest === (radio.infos().noeudLocal >>> 0);
+    p = respecterFirmware(dest, p, journalTache);
     const Config = racine.lookupType('meshtastic.Config');
     const canaux = Array.isArray(p.canaux) ? p.canaux : [];
     const sections = ['device', 'lora', 'position'].filter((k) => p[k] && Object.keys(p[k]).length);
@@ -654,7 +671,7 @@ function creerAdministration(radio, stockage) {
       if (c.supprimer && index === 0) throw new Error('Le canal principal ne peut pas être supprimé');
       const settings = c.supprimer ? {} : {
         name: String(c.nom || '').trim().slice(0, 11), psk: Buffer.from(c.psk || 'AQ==', 'base64'), id: Number(c.id) || 0,
-        uplinkEnabled: !!c.montant, downlinkEnabled: !!c.descendant, moduleSettings: { positionPrecision: precisionValide(c.precision) },
+        uplinkEnabled: !!c.montant, downlinkEnabled: !!c.descendant, moduleSettings: { positionPrecision: precisionValide(c.precision, c.psk || 'AQ==') },
       };
       if (!c.supprimer && ![0, 1, 16, 32].includes(settings.psk.length)) throw new Error(`Clé du canal ${index} invalide`);
       if (!c.supprimer && index > 0 && !settings.name) throw new Error(`Le canal ${index} doit avoir un nom`);

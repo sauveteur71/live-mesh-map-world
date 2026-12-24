@@ -4,7 +4,7 @@
 - **Administrator**: everything, including the radio node, settings and accounts.
 - **Area manager**: programs remotely, fills in the installation sheet and tests **only the nodes of their area** (*Manage › Accounts › Area…*).
 - **Member**: sees messages and exact positions.
-- **Public**: no account, private individuals' positions rounded, no messages.
+- **Public**: no account, no messages. Meshtastic nodes whose owner refuses MQTT (“OK to MQTT” off) are hidden; positions are rounded to about 1 km, except relays (ROUTER, ROUTER_LATE, REPEATER, MeshCore repeaters). Settings: *Advanced settings › Privacy*.
 
 Registrations: closed, after approval or open (*Manage › Settings*).
 

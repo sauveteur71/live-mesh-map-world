@@ -399,6 +399,8 @@ function decoderMessage(topic, message, canaux) {
     const sig = extraireSignature(de, evt.idPaquet, vers, data);
     if (sig) Object.defineProperty(evt, 'aVerifier', { value: sig, enumerable: false });
     evt.portnum = data.portnum;
+    // Drapeau « OK to MQTT » de l'expéditeur (firmware 2.5 et plus) : true, false, ou null s'il n'est pas envoyé
+    evt.okMqtt = data.bitfield != null && Object.prototype.hasOwnProperty.call(data, 'bitfield') ? (data.bitfield & 1) === 1 : null;
     const info = infoPort(data.portnum);
     evt.port = info.cle;
     evt.nomPort = info.nom;

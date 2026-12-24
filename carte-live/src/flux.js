@@ -70,7 +70,7 @@ function creerFlux({ config, stockage, reseau, alertesPubliques, canauxPublicsMt
     const depuis = maintenant - 30 * 86400000;
     const l = [];
     for (const n of q.nouveaux.all(depuis, Math.max(r.limite * 3, 60))) {
-      if (!dansZone(n)) continue;
+      if (!dansZone(n) || (reseau.confidentialite && reseau.confidentialite.estMasque(n.num))) continue;
       const v = reseau.vueNoeud(n, false, maintenant);
       const nom = v.nomLong || v.nomCourt || v.id;
       const ou = v.lat != null ? ` (vers ${v.lat.toFixed(config.precisionPublique < 0 ? 3 : config.precisionPublique)}, ${v.lon.toFixed(config.precisionPublique < 0 ? 3 : config.precisionPublique)})` : '';

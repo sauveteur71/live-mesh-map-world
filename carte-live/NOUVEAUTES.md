@@ -2,6 +2,25 @@
 
 The section of each version is copied as is into the GitHub release notes.
 
+## Unreleased
+
+### 🔒 Privacy: the node owner decides
+- **“OK to MQTT” is respected**: a Meshtastic node whose owner refuses MQTT no longer appears on anything public (map, links, packets, API, exports, feed, sister maps). Map accounts still see the whole network. **Meshtastic turns this flag off by default**: on a private broker or a directly connected node, many nodes may leave the public map until their owners turn it on. Setting: `AFFICHAGE_PUBLIC_MQTT`.
+- The built-in templates no longer turn “OK to MQTT” on.
+- **Exact public positions for relays only**: rooftop bases, gateways and MeshCore observers are now rounded, like clients. Setting: `POSITIONS_EXACTES_PUBLIQUES`. Default rounding is about 1 km instead of 100 m (a value saved in Settings is kept).
+- **The demo without an account is off by default** (`DEMO_PUBLIQUE=yes` to open it).
+- A new channel no longer publishes the position unless you choose to; on a channel with a public key, 15 bits at most, as in the firmware.
+
+### 📻 Settings that match the firmware minimums
+- Relay telemetry 12 h (was 1 h), “Mobile” position 1 h (was 15 min), node info 1 h at least, telemetry 30 min at least. On the default public channel, shorter values are raised before sending, and the log says so; private channels keep their freedom.
+- Neighbor info is no longer requested over LoRa on the default public channel, where the firmware blocks it.
+- Team search mode: one request every 3 min (was 2), the fastest a node answers.
+- The “silent relay” alert now defaults to 240 min (was 120), to match the relays' slower schedule.
+
+### 🌍 No more French in the English map
+- The event-coverage and amateur-radio pages were in French in every language: they are now translated.
+- Help text inside large input boxes is translated, and 170 missing English texts were added (node provisioning, custom zones, alerts, templates…).
+
 ## 1.27.0
 
 ### 📏 Units setting: metric or imperial
